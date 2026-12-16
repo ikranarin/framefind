@@ -21,7 +21,7 @@ class Config:
 
     data_dir: Path
     """Directory holding the index files."""
-    model_name: str = "google/siglip2-base-patch16-224"
+    model_name: str = "google/siglip2-so400m-patch14-384"
     """Hugging Face name of the embedding model."""
     fps: float = 1.0
     """Frames sampled per second of video."""

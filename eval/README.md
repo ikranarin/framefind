@@ -27,13 +27,13 @@ original wording was vague, unnatural, inaccurate or matched scenes it was not m
 ## Running it
 
 ```sh
-uv run python eval/evaluate.py ~/videos/framefind-test --output eval/results/baseline.json
+uv run python eval/evaluate.py ~/videos/framefind-test --output eval/results/new.json
 uv run python eval/evaluate.py ~/videos/framefind-test --merge-seconds 2 \
-    --compare eval/results/baseline.json
+    --compare eval/results/so400m-384.json
 ```
 
 Only the labelled videos should be in the folder: any other video can push correct answers
-down. Indexes are kept in `~/.cache/framefind-eval`, separate from your own, and reused
+down. `results/so400m-384.json` is the run with the current defaults. Indexes are kept in `~/.cache/framefind-eval`, separate from your own, and reused
 between runs with the same model and frame rate.
 
 - **Recall@K**: share of queries with at least one correct moment in the top K.

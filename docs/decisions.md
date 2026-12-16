@@ -2,21 +2,34 @@
 
 Why framefind works the way it does, and what would make us change each choice.
 
-## Model: SigLIP 2 base, 224 px, half precision
+## Model: SigLIP 2 so400m, 384 px, half precision
 
-`google/siglip2-base-patch16-224` maps images and text into the same vector space, so a
-text query can be compared directly with video frames.
+`google/siglip2-so400m-patch14-384` maps images and text into the same vector space, so a
+text query can be compared directly with video frames. It is multilingual, so queries are
+not limited to English.
 
-- It is multilingual, so queries are not limited to English.
-- It is small enough to run comfortably on a 6 GB GPU.
-- The larger `so400m` variant may be more accurate, but is slower. Without an evaluation
-  set we could not tell whether it is worth it.
+We started with the smaller `base-patch16-224` and changed after measuring both on the
+[evaluation set](../eval/results/comparison.md):
+
+| | base 224 | so400m 384 |
+|---|---|---|
+| Correct moment first, English | 95% | 95% |
+| Correct moment first, Turkish | 80% | 90% |
+| Indexing 13.7 minutes of video | 30 s | 54 s |
+| Peak GPU memory | 1.0 GB | 3.8 GB |
+
+- The rule, set in advance, was a net gain of at least 4 queries. so400m gained exactly 4, all
+  in Turkish. On a set this small that is encouraging, not conclusive.
+- Turkish search matters for this project, and slower indexing is paid once per video.
+- It fits on a 6 GB GPU, but leaves no room for the re-ranking model. The two must never be
+  loaded together, which was already a rule.
+- `base-patch16-384` was also tried. Higher resolution alone did not help.
 
 Two details matter for quality. Queries are lowercased and padded to 64 tokens, because the
-model was trained that way. Scores are only useful for ranking: a low number such as 0.13 can
+model was trained that way. Scores are only useful for ranking: a low number such as 0.06 can
 be a correct match, and unrelated queries still return their least bad frames.
 
-**Revisit when** Recall@K on the evaluation set shows the base model is the bottleneck.
+**Revisit when** a larger evaluation set contradicts the gain, or indexing time becomes a problem.
 
 ## Sampling: 1 frame per second
 
@@ -39,7 +52,7 @@ the cosine similarity.
 
 - Results are exact, so a bad result is the model's fault, never the index's.
 - There is nothing to train or tune, and videos can be removed easily.
-- 100 hours of video is 360,000 vectors of 768 floats, about 1.1 GB of memory.
+- 100 hours of video is 360,000 vectors of 1,152 floats, about 1.7 GB of memory.
 
 Approximate indexes (IVF, HNSW) are faster at large scale but can miss matches and add
 parameters to tune.
@@ -74,4 +87,8 @@ scene longer than that can still appear more than once.
 The first real test showed the cost: a correct frame was dropped because a better-scoring
 wrong one was 5 seconds away.
 
-**Revisit when** there is an evaluation set to tune the window against.
+We then measured windows from 0 to 8 seconds on the
+[evaluation set](../eval/results/comparison.md). Not merging at all clearly hurt. 3 seconds
+did slightly better than 5, but only on one request, below the 4-query rule, so 5 stayed.
+
+**Revisit when** a larger evaluation set shows a clearer difference.

@@ -1,5 +1,8 @@
 # Model and merge window comparison
 
+**Outcome:** the default model changed from base 224 to so400m 384; the merge window stayed at 5 s.
+"Default" below means the settings before that change.
+
 Same 40 query pairs, 11 videos and 826 frames as the baseline, at 1 frame per second on an RTX
 4050 Laptop GPU with 6 GB. All models are SigLIP 2.
 
@@ -64,8 +67,8 @@ headscarf query for base 384.
 ```sh
 uv run python eval/evaluate.py ~/videos/framefind-test \
     --model google/siglip2-so400m-patch14-384 --merge-seconds 5 \
-    --compare eval/results/baseline.json
+    --compare eval/results/base-224.json
 ```
 
-Per-query results: [baseline.json](baseline.json), [base-384.json](base-384.json),
+Per-query results: [base-224.json](base-224.json), [base-384.json](base-384.json),
 [so400m-384.json](so400m-384.json).
