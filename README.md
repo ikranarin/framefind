@@ -84,11 +84,18 @@ Recall@1 by type of query:
   background. A yellow parasail in another video outranks it. In English, merging also hides
   it: its best frame is 5 seconds from a higher-scoring wrong one.
 
+### Other models and settings
+
+The larger `so400m` model puts 90% of Turkish queries first instead of 80%, with no change in
+English, but takes 1.8 times as long to index and 3.8 GB of GPU memory instead of 1 GB.
+[eval/results/comparison.md](eval/results/comparison.md) has the full comparison, including
+merge windows from 0 to 8 seconds.
+
 ### Speed
 
 | Measurement | Result |
 |---|---|
-| Indexing all 13.7 minutes, model already loaded | 26.4 s |
+| Indexing all 13.7 minutes, model already loaded (median of 3) | 30.4 s |
 | Re-index with nothing changed (7 videos) | 0.2 s |
 | Loading the model | about 3 s |
 | Search with the model loaded (median) | about 9 ms |
