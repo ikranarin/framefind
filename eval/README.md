@@ -20,6 +20,6 @@ every moment in the test videos that answers it.
 - A label mistake found later is fixed in its own commit, and every configuration being
   compared is measured again.
 
-The videos are not in the repository. Four pairs (`foamy-waves`, `rainy-umbrellas`, `blue-cap`
-and `headscarf-shawl`) were reworded from week 1 because the original wording was vague,
+The videos are not in the repository. Five pairs (`foamy-waves`, `rainy-umbrellas`, `blue-cap`,
+`headscarf-shawl` and `cups-on-shelves`) were reworded from week 1 because the original wording was vague, unnatural,
 inaccurate or matched scenes it was not meant to.
