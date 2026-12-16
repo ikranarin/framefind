@@ -1,0 +1,39 @@
+[project]
+name = "framefind"
+version = "0.1.0"
+description = "Local, private natural-language video search"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "faiss-cpu>=1.16.1",
+    "numpy>=2.5.5",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+    "transformers>=5.27.1",
+]
+
+[project.scripts]
+framefind = "framefind.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: loads the real embedding model (deselect with -m 'not slow')"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "D1"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D1"]
