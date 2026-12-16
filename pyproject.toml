@@ -27,6 +27,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["eval"]
 markers = ["slow: loads the real embedding model (deselect with -m 'not slow')"]
 
 [tool.ruff]

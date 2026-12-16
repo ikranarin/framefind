@@ -20,6 +20,23 @@ every moment in the test videos that answers it.
 - A label mistake found later is fixed in its own commit, and every configuration being
   compared is measured again.
 
-The videos are not in the repository. Five pairs (`foamy-waves`, `rainy-umbrellas`, `blue-cap`,
-`headscarf-shawl` and `cups-on-shelves`) were reworded from week 1 because the original wording was vague, unnatural,
-inaccurate or matched scenes it was not meant to.
+The videos are not in the repository. Five pairs (`foamy-waves`, `rainy-umbrellas`,
+`blue-cap`, `headscarf-shawl` and `cups-on-shelves`) were reworded from week 1 because the
+original wording was vague, unnatural, inaccurate or matched scenes it was not meant to.
+
+## Running it
+
+```sh
+uv run python eval/evaluate.py ~/videos/framefind-test --output eval/results/baseline.json
+uv run python eval/evaluate.py ~/videos/framefind-test --merge-seconds 2 \
+    --compare eval/results/baseline.json
+```
+
+Only the labelled videos should be in the folder: any other video can push correct answers
+down. Indexes are kept in `~/.cache/framefind-eval`, separate from your own, and reused
+between runs with the same model and frame rate.
+
+- **Recall@K**: share of queries with at least one correct moment in the top K.
+- **MRR**: mean of 1 / rank of the first correct moment, counting 0 if it is not in the top 10.
+
+`absent` queries are left out of both; only their best scores are listed.
