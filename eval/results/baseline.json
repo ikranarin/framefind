@@ -1,0 +1,919 @@
+{
+ "model": "google/siglip2-base-patch16-224",
+ "fps": 1.0,
+ "merge_seconds": 5.0,
+ "videos": 11,
+ "frames": 826,
+ "model_load_seconds": 3.01,
+ "index_seconds": 26.41,
+ "search_ms_median": 9.37,
+ "summary": {
+  "all": {
+   "queries": 80,
+   "recall@1": 0.875,
+   "recall@5": 0.9625,
+   "recall@10": 0.975,
+   "mrr": 0.9101388888888889
+  },
+  "en": {
+   "queries": 40,
+   "recall@1": 0.95,
+   "recall@5": 0.975,
+   "recall@10": 0.975,
+   "mrr": 0.9625
+  },
+  "tr": {
+   "queries": 40,
+   "recall@1": 0.8,
+   "recall@5": 0.95,
+   "recall@10": 0.975,
+   "mrr": 0.8577777777777778
+  },
+  "scene en": {
+   "queries": 12,
+   "recall@1": 1.0,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "mrr": 1.0
+  },
+  "scene tr": {
+   "queries": 12,
+   "recall@1": 1.0,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "mrr": 1.0
+  },
+  "moment en": {
+   "queries": 14,
+   "recall@1": 1.0,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "mrr": 1.0
+  },
+  "moment tr": {
+   "queries": 14,
+   "recall@1": 0.7142857142857143,
+   "recall@5": 0.9285714285714286,
+   "recall@10": 1.0,
+   "mrr": 0.796031746031746
+  },
+  "detail en": {
+   "queries": 8,
+   "recall@1": 0.75,
+   "recall@5": 0.875,
+   "recall@10": 0.875,
+   "mrr": 0.8125
+  },
+  "detail tr": {
+   "queries": 8,
+   "recall@1": 0.625,
+   "recall@5": 0.875,
+   "recall@10": 0.875,
+   "mrr": 0.7291666666666666
+  },
+  "similar en": {
+   "queries": 6,
+   "recall@1": 1.0,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "mrr": 1.0
+  },
+  "similar tr": {
+   "queries": 6,
+   "recall@1": 0.8333333333333334,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "mrr": 0.8888888888888888
+  }
+ },
+ "results": [
+  {
+   "id": "cat-blue-eyes",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "cat.mp4 @ 2",
+   "score": 0.146,
+   "ms": 28.09
+  },
+  {
+   "id": "cat-blue-eyes",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "cat.mp4 @ 0",
+   "score": 0.1137,
+   "ms": 8.03
+  },
+  {
+   "id": "christmas-tree",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "christmas tree in home.mp4 @ 1",
+   "score": 0.147,
+   "ms": 7.36
+  },
+  {
+   "id": "christmas-tree",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "christmas tree in home.mp4 @ 1",
+   "score": 0.1211,
+   "ms": 7.48
+  },
+  {
+   "id": "crowded-street",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "crowded street.mp4 @ 8",
+   "score": 0.155,
+   "ms": 7.18
+  },
+  {
+   "id": "crowded-street",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "crowded street.mp4 @ 7",
+   "score": 0.1431,
+   "ms": 9.81
+  },
+  {
+   "id": "flower-stall",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "flower shop.mp4 @ 7",
+   "score": 0.1618,
+   "ms": 11.88
+  },
+  {
+   "id": "flower-stall",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "flower shop.mp4 @ 14",
+   "score": 0.1089,
+   "ms": 12.64
+  },
+  {
+   "id": "barista",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "man making coffee.mp4 @ 7",
+   "score": 0.1617,
+   "ms": 11.02
+  },
+  {
+   "id": "barista",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "man making coffee.mp4 @ 5",
+   "score": 0.1323,
+   "ms": 10.54
+  },
+  {
+   "id": "house-in-snow",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "snowy lake.mp4 @ 4",
+   "score": 0.1499,
+   "ms": 12.92
+  },
+  {
+   "id": "house-in-snow",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "snowy lake.mp4 @ 4",
+   "score": 0.1191,
+   "ms": 11.11
+  },
+  {
+   "id": "foamy-waves",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "sea and sky.mp4 @ 6",
+   "score": 0.0964,
+   "ms": 7.93
+  },
+  {
+   "id": "foamy-waves",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "sea and sky.mp4 @ 4",
+   "score": 0.0905,
+   "ms": 9.67
+  },
+  {
+   "id": "rainy-umbrellas",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "flower shop.mp4 @ 17",
+   "score": 0.1299,
+   "ms": 12.44
+  },
+  {
+   "id": "rainy-umbrellas",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "flower shop.mp4 @ 17",
+   "score": 0.1266,
+   "ms": 11.52
+  },
+  {
+   "id": "heron",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "green_heron_nature.mp4 @ 63",
+   "score": 0.1621,
+   "ms": 13.62
+  },
+  {
+   "id": "heron",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "green_heron_nature.mp4 @ 5",
+   "score": 0.1216,
+   "ms": 10.05
+  },
+  {
+   "id": "cornfield",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 227",
+   "score": 0.1481,
+   "ms": 8.97
+  },
+  {
+   "id": "cornfield",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 228",
+   "score": 0.1548,
+   "ms": 7.24
+  },
+  {
+   "id": "hotel-pools",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 107",
+   "score": 0.1529,
+   "ms": 8.64
+  },
+  {
+   "id": "hotel-pools",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 107",
+   "score": 0.1159,
+   "ms": 8.12
+  },
+  {
+   "id": "hilltop-palace",
+   "type": "scene",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 155",
+   "score": 0.1915,
+   "ms": 7.37
+  },
+  {
+   "id": "hilltop-palace",
+   "type": "scene",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 72",
+   "score": 0.1504,
+   "ms": 7.8
+  },
+  {
+   "id": "parasail",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 4",
+   "score": 0.1717,
+   "ms": 7.48
+  },
+  {
+   "id": "parasail",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 4",
+   "score": 0.1427,
+   "ms": 6.91
+  },
+  {
+   "id": "swimmers",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 17",
+   "score": 0.127,
+   "ms": 7.73
+  },
+  {
+   "id": "swimmers",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 17",
+   "score": 0.1124,
+   "ms": 11.98
+  },
+  {
+   "id": "catamaran",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 29",
+   "score": 0.1578,
+   "ms": 9.91
+  },
+  {
+   "id": "catamaran",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 29",
+   "score": 0.1462,
+   "ms": 9.1
+  },
+  {
+   "id": "reef-piers",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 63",
+   "score": 0.1594,
+   "ms": 11.48
+  },
+  {
+   "id": "reef-piers",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 63",
+   "score": 0.1299,
+   "ms": 14.19
+  },
+  {
+   "id": "carnival-night",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 133",
+   "score": 0.1406,
+   "ms": 8.81
+  },
+  {
+   "id": "carnival-night",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 138",
+   "score": 0.1084,
+   "ms": 15.08
+  },
+  {
+   "id": "oval-track-night",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 83",
+   "score": 0.1646,
+   "ms": 9.46
+  },
+  {
+   "id": "oval-track-night",
+   "type": "moment",
+   "language": "tr",
+   "rank": 2,
+   "best": "lisbon_sintra_aerial.mp4 @ 202",
+   "score": 0.1307,
+   "ms": 8.71
+  },
+  {
+   "id": "river-barge",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 99",
+   "score": 0.1812,
+   "ms": 12.69
+  },
+  {
+   "id": "river-barge",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 99",
+   "score": 0.1277,
+   "ms": 11.12
+  },
+  {
+   "id": "campus-track",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 166",
+   "score": 0.1578,
+   "ms": 13.2
+  },
+  {
+   "id": "campus-track",
+   "type": "moment",
+   "language": "tr",
+   "rank": 5,
+   "best": "crowded street.mp4 @ 9",
+   "score": 0.0891,
+   "ms": 10.64
+  },
+  {
+   "id": "highway-rock-walls",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 196",
+   "score": 0.1779,
+   "ms": 8.1
+  },
+  {
+   "id": "highway-rock-walls",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 202",
+   "score": 0.0707,
+   "ms": 8.34
+  },
+  {
+   "id": "tiled-roofs",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 120",
+   "score": 0.1567,
+   "ms": 9.9
+  },
+  {
+   "id": "tiled-roofs",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 118",
+   "score": 0.1256,
+   "ms": 12.67
+  },
+  {
+   "id": "castle-walls",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 130",
+   "score": 0.1342,
+   "ms": 11.42
+  },
+  {
+   "id": "castle-walls",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 130",
+   "score": 0.1336,
+   "ms": 8.29
+  },
+  {
+   "id": "white-church",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 131",
+   "score": 0.1253,
+   "ms": 6.95
+  },
+  {
+   "id": "white-church",
+   "type": "moment",
+   "language": "tr",
+   "rank": 9,
+   "best": "lisbon_sintra_aerial.mp4 @ 191",
+   "score": 0.1175,
+   "ms": 8.11
+  },
+  {
+   "id": "christ-statue",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 53",
+   "score": 0.1427,
+   "ms": 10.3
+  },
+  {
+   "id": "christ-statue",
+   "type": "moment",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 188",
+   "score": 0.1308,
+   "ms": 12.74
+  },
+  {
+   "id": "hooded-person",
+   "type": "moment",
+   "language": "en",
+   "rank": 1,
+   "best": "flower shop.mp4 @ 5",
+   "score": 0.1546,
+   "ms": 6.85
+  },
+  {
+   "id": "hooded-person",
+   "type": "moment",
+   "language": "tr",
+   "rank": 3,
+   "best": "crowded street.mp4 @ 7",
+   "score": 0.1236,
+   "ms": 7.78
+  },
+  {
+   "id": "globe-on-table",
+   "type": "detail",
+   "language": "en",
+   "rank": 1,
+   "best": "christmas tree in home.mp4 @ 3",
+   "score": 0.0924,
+   "ms": 7.68
+  },
+  {
+   "id": "globe-on-table",
+   "type": "detail",
+   "language": "tr",
+   "rank": 1,
+   "best": "christmas tree in home.mp4 @ 3",
+   "score": 0.066,
+   "ms": 9.28
+  },
+  {
+   "id": "cups-on-shelves",
+   "type": "detail",
+   "language": "en",
+   "rank": 1,
+   "best": "man making coffee.mp4 @ 1",
+   "score": 0.0642,
+   "ms": 108.74
+  },
+  {
+   "id": "cups-on-shelves",
+   "type": "detail",
+   "language": "tr",
+   "rank": 3,
+   "best": "crowded street.mp4 @ 4",
+   "score": 0.0603,
+   "ms": 18.0
+  },
+  {
+   "id": "yellow-umbrella",
+   "type": "detail",
+   "language": "en",
+   "rank": null,
+   "best": "cancun_beach_montage.mp4 @ 6",
+   "score": 0.1071,
+   "ms": 11.52
+  },
+  {
+   "id": "yellow-umbrella",
+   "type": "detail",
+   "language": "tr",
+   "rank": null,
+   "best": "cancun_beach_montage.mp4 @ 6",
+   "score": 0.0746,
+   "ms": 7.52
+  },
+  {
+   "id": "red-umbrella",
+   "type": "detail",
+   "language": "en",
+   "rank": 1,
+   "best": "flower shop.mp4 @ 5",
+   "score": 0.1366,
+   "ms": 6.94
+  },
+  {
+   "id": "red-umbrella",
+   "type": "detail",
+   "language": "tr",
+   "rank": 1,
+   "best": "flower shop.mp4 @ 5",
+   "score": 0.117,
+   "ms": 6.89
+  },
+  {
+   "id": "blue-cap",
+   "type": "detail",
+   "language": "en",
+   "rank": 1,
+   "best": "crowded street.mp4 @ 7",
+   "score": 0.0704,
+   "ms": 7.29
+  },
+  {
+   "id": "blue-cap",
+   "type": "detail",
+   "language": "tr",
+   "rank": 1,
+   "best": "crowded street.mp4 @ 7",
+   "score": 0.0973,
+   "ms": 7.15
+  },
+  {
+   "id": "headscarf-shawl",
+   "type": "detail",
+   "language": "en",
+   "rank": 2,
+   "best": "flower shop.mp4 @ 5",
+   "score": 0.0831,
+   "ms": 10.03
+  },
+  {
+   "id": "headscarf-shawl",
+   "type": "detail",
+   "language": "tr",
+   "rank": 2,
+   "best": "flower shop.mp4 @ 5",
+   "score": 0.0797,
+   "ms": 12.73
+  },
+  {
+   "id": "paddleboarder",
+   "type": "detail",
+   "language": "en",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 72",
+   "score": 0.1542,
+   "ms": 12.74
+  },
+  {
+   "id": "paddleboarder",
+   "type": "detail",
+   "language": "tr",
+   "rank": 1,
+   "best": "cancun_beach_montage.mp4 @ 72",
+   "score": 0.1205,
+   "ms": 11.53
+  },
+  {
+   "id": "tractor",
+   "type": "detail",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 281",
+   "score": 0.128,
+   "ms": 11.12
+  },
+  {
+   "id": "tractor",
+   "type": "detail",
+   "language": "tr",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 280",
+   "score": 0.1281,
+   "ms": 11.59
+  },
+  {
+   "id": "steel-arch-bridge",
+   "type": "similar",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 108",
+   "score": 0.1535,
+   "ms": 8.62
+  },
+  {
+   "id": "steel-arch-bridge",
+   "type": "similar",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 111",
+   "score": 0.1242,
+   "ms": 8.39
+  },
+  {
+   "id": "suspension-bridge",
+   "type": "similar",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 171",
+   "score": 0.1349,
+   "ms": 9.88
+  },
+  {
+   "id": "suspension-bridge",
+   "type": "similar",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 169",
+   "score": 0.0997,
+   "ms": 8.96
+  },
+  {
+   "id": "truss-bridge-boat",
+   "type": "similar",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 31",
+   "score": 0.183,
+   "ms": 8.48
+  },
+  {
+   "id": "truss-bridge-boat",
+   "type": "similar",
+   "language": "tr",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 130",
+   "score": 0.1298,
+   "ms": 8.48
+  },
+  {
+   "id": "marina",
+   "type": "similar",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 146",
+   "score": 0.1091,
+   "ms": 9.21
+  },
+  {
+   "id": "marina",
+   "type": "similar",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 32",
+   "score": 0.1322,
+   "ms": 8.11
+  },
+  {
+   "id": "waterside-tower",
+   "type": "similar",
+   "language": "en",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 7",
+   "score": 0.1552,
+   "ms": 7.94
+  },
+  {
+   "id": "waterside-tower",
+   "type": "similar",
+   "language": "tr",
+   "rank": 1,
+   "best": "lisbon_sintra_aerial.mp4 @ 10",
+   "score": 0.1378,
+   "ms": 12.08
+  },
+  {
+   "id": "road-brown-fields",
+   "type": "similar",
+   "language": "en",
+   "rank": 1,
+   "best": "mississippi_river_montage.mp4 @ 18",
+   "score": 0.1515,
+   "ms": 12.9
+  },
+  {
+   "id": "road-brown-fields",
+   "type": "similar",
+   "language": "tr",
+   "rank": 3,
+   "best": "mississippi_river_montage.mp4 @ 3",
+   "score": 0.1084,
+   "ms": 13.2
+  },
+  {
+   "id": "dog-football",
+   "type": "absent",
+   "language": "en",
+   "rank": null,
+   "best": "mississippi_river_montage.mp4 @ 216",
+   "score": 0.0392,
+   "ms": 7.35
+  },
+  {
+   "id": "dog-football",
+   "type": "absent",
+   "language": "tr",
+   "rank": null,
+   "best": "mississippi_river_montage.mp4 @ 222",
+   "score": 0.0369,
+   "ms": 11.46
+  },
+  {
+   "id": "birthday-cake",
+   "type": "absent",
+   "language": "en",
+   "rank": null,
+   "best": "christmas tree in home.mp4 @ 9",
+   "score": 0.0528,
+   "ms": 11.31
+  },
+  {
+   "id": "birthday-cake",
+   "type": "absent",
+   "language": "tr",
+   "rank": null,
+   "best": "crowded street.mp4 @ 9",
+   "score": 0.0111,
+   "ms": 11.19
+  },
+  {
+   "id": "airplane-runway",
+   "type": "absent",
+   "language": "en",
+   "rank": null,
+   "best": "mississippi_river_montage.mp4 @ 282",
+   "score": 0.0941,
+   "ms": 12.6
+  },
+  {
+   "id": "airplane-runway",
+   "type": "absent",
+   "language": "tr",
+   "rank": null,
+   "best": "mississippi_river_montage.mp4 @ 279",
+   "score": 0.0948,
+   "ms": 13.37
+  },
+  {
+   "id": "guitar-player",
+   "type": "absent",
+   "language": "en",
+   "rank": null,
+   "best": "flower shop.mp4 @ 5",
+   "score": 0.08,
+   "ms": 8.41
+  },
+  {
+   "id": "guitar-player",
+   "type": "absent",
+   "language": "tr",
+   "rank": null,
+   "best": "crowded street.mp4 @ 9",
+   "score": 0.0685,
+   "ms": 7.89
+  },
+  {
+   "id": "elephant",
+   "type": "absent",
+   "language": "en",
+   "rank": null,
+   "best": "green_heron_nature.mp4 @ 126",
+   "score": 0.0608,
+   "ms": 8.76
+  },
+  {
+   "id": "elephant",
+   "type": "absent",
+   "language": "tr",
+   "rank": null,
+   "best": "crowded street.mp4 @ 9",
+   "score": 0.0768,
+   "ms": 7.48
+  },
+  {
+   "id": "firefighter",
+   "type": "absent",
+   "language": "en",
+   "rank": null,
+   "best": "mississippi_river_montage.mp4 @ 282",
+   "score": 0.0408,
+   "ms": 7.53
+  },
+  {
+   "id": "firefighter",
+   "type": "absent",
+   "language": "tr",
+   "rank": null,
+   "best": "lisbon_sintra_aerial.mp4 @ 202",
+   "score": 0.0603,
+   "ms": 7.39
+  }
+ ]
+}

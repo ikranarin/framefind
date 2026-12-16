@@ -29,7 +29,7 @@ uv run framefind search "kalabalık bir sokak" --top-k 3
 
 Each result shows a similarity score, the video and time, and a command that plays it from
 that moment. Scores are only for ranking, not percentages: correct matches here score
-between about 0.07 and 0.16.
+between about 0.06 and 0.19.
 
 Run `index` again after adding, changing or deleting videos. Unchanged files are skipped, and
 videos deleted from the folder are removed from the index.
@@ -53,67 +53,57 @@ location.
 
 [docs/decisions.md](docs/decisions.md) explains why.
 
-## First results
+## Results
 
-Measured on 7 short phone-style clips (88 seconds in total, 720p to 4K), on an RTX 4050 Laptop
-GPU with 6 GB. This is a sanity check, not a benchmark: the set is tiny and most clips show
-a single scene.
+Baseline with the default settings on an RTX 4050 Laptop GPU with 6 GB: 11 videos, 13.7 minutes,
+826 sampled frames. [eval/](eval/README.md) has the queries, labelling rules and script, and
+[eval/results/baseline.json](eval/results/baseline.json) every individual result.
+
+### Accuracy
+
+40 requests with a known answer, each asked in English and Turkish. Recall@K is the share with
+at least one correct moment in the top K; MRR is the mean of 1 / rank.
+
+| Queries | Recall@1 | Recall@5 | Recall@10 | MRR |
+|---|---|---|---|---|
+| **English** (40) | 95.0% | 97.5% | 97.5% | 0.963 |
+| **Turkish** (40) | 80.0% | 95.0% | 97.5% | 0.858 |
+
+Recall@1 by type of query:
+
+| Type | Pairs | English | Turkish |
+|---|---|---|---|
+| Main scene | 12 | 100% | 100% |
+| Specific moment | 14 | 100% | 71% |
+| Small object or detail | 8 | 75% | 63% |
+| Telling lookalikes apart | 6 | 100% | 83% |
+
+- **Turkish finds the right moment, but ranks it lower.** Six requests came first in English but
+  not in Turkish, and none the other way round. By the top 10 the two languages are equal.
+- **One request fails in both languages**: the yellow umbrella, a few pixels wide in the
+  background. A yellow parasail in another video outranks it. In English, merging also hides
+  it: its best frame is 5 seconds from a higher-scoring wrong one.
 
 ### Speed
 
 | Measurement | Result |
 |---|---|
-| First index, 93 frames, including model load | 20.3 s |
-| Slowest clip (27 s of 4K at 60 fps) | 7.1 s |
-| Re-index with nothing changed | 0.2 s |
-| One `search` command | about 5 s, nearly all of it loading the model |
-| Search with the model already loaded (median) | 6–7 ms |
+| Indexing all 13.7 minutes, model already loaded | 26.4 s |
+| Re-index with nothing changed (7 videos) | 0.2 s |
+| Loading the model | about 3 s |
+| Search with the model loaded (median) | about 9 ms |
+| One `search` command, including startup | about 5 s |
 | Peak GPU memory | about 1 GB |
 
-### English and Turkish queries
+### Limitations
 
-14 query pairs with the expected answer chosen by looking at the frames before searching.
-One label was corrected afterwards: the headscarf query's second result was right, but that
-moment had been missed when labelling. "Rank" is the position of the first correct moment in
-the top 5.
-
-| English | Rank | Turkish | Rank |
-|---|---|---|---|
-| a cat with blue eyes | 1 | mavi gözlü bir kedi | 1 |
-| a Christmas tree with lights | 1 | ışıklı bir yılbaşı ağacı | 1 |
-| a crowded street | 1 | kalabalık bir sokak | 1 |
-| a flower stall at a market | 1 | pazarda bir çiçek tezgahı | 1 |
-| a barista making coffee | 1 | kahve yapan bir barista | 1 |
-| waves in the sea under a cloudy sky | 1 | bulutlu gökyüzü altında dalgalı deniz | 1 |
-| a house in the snow | 1 | karlar içinde bir ev | 1 |
-| a globe on a wooden table | 1 | ahşap masanın üzerinde bir dünya küresi | 1 |
-| a rainy day | 1 | yağmurlu bir gün | 1 |
-| a man wearing a light blue beret | 1 | açık mavi bereli bir adam | 1 |
-| cups on shelves | 1 | raflarda fincanlar | **4** |
-| a person in a hood blocking the camera | 1 | kameranın önünü kapatan kapüşonlu biri | **3** |
-| a woman wearing a headscarf | **2** | başörtülü bir kadın | **2** |
-| a yellow umbrella | **not found** | sarı bir şemsiye | **not found** |
-
-| | English | Turkish |
-|---|---|---|
-| Correct moment ranked first | 12 of 14 | 10 of 14 |
-| Correct moment in the top 5 | 13 of 14 | 13 of 14 |
-| Mean score of the best frame in the right video | 0.121 | 0.103 |
-| Mean lead over the best frame from any other video | 0.063 | 0.035 |
-
-Turkish works well for the main subject of a scene. It is less certain than English: the
-right video leads by about half as much, and two queries about details or more complex
-situations slipped from first place.
-
-### Known limitations
-
-- **Small objects are hard.** Frames are shrunk to 224 × 224 pixels, so the yellow umbrella in
-  the background of the flower market is only a few pixels wide.
-- **Merging can hide a correct moment.** The umbrella is visible at 0–2 s. In English, the frame
-  at 0 s ranked fourth, but was dropped for being within 5 seconds of a better-scoring wrong
-  frame. The 5-second window needs tuning against a proper evaluation set.
-- **There are always results.** A search for something that is in none of the videos still
-  returns the least bad matches. "A dog playing football" scored 0.02.
+- **The evaluation set is small.** One query is 2.5 points of a language's score, most of the new
+  footage is aerial, and the labels have not been independently checked. One label
+  was corrected after the first run, because a bridge visible in the distance had been missed;
+  that raised Recall@1 from 92.5% to 95.0% in English and from 77.5% to 80.0% in Turkish.
+- **There are always results.** Searching for something in none of the videos returns the least
+  bad matches. A score cutoff would not fix this cleanly: "an airplane on a runway" scored 0.095
+  on a tractor in a field, higher than 6 of the 70 correct first results.
 
 ## Development
 
