@@ -1,6 +1,9 @@
+import numpy as np
 import pytest
+from conftest import make_video
 
-from framefind.cli import build_parser
+from framefind import cli
+from framefind.cli import build_parser, main
 
 
 def test_parses_search():
@@ -12,3 +15,49 @@ def test_parses_search():
 def test_rejects_bad_arguments(argv):
     with pytest.raises(SystemExit):
         build_parser().parse_args(argv)
+
+
+class FakeEmbedder:
+    image_size = 16
+
+    def embed_images(self, frames):
+        return np.tile(np.array([[1, 0]], np.float32), (len(frames), 1))
+
+    def embed_text(self, text):
+        return np.array([1, 0], np.float32)
+
+
+def test_index_then_search(ramp_video, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_load_embedder", lambda config: FakeEmbedder())
+    data = ["--data-dir", str(tmp_path / "data")]
+    assert main([*data, "index", str(ramp_video.parent)]) == 0
+    assert "1 indexed (6 frames)" in capsys.readouterr().out
+    assert main([*data, "search", "anything"]) == 0
+    output = capsys.readouterr().out
+    assert "1.00  ramp.mp4 @ 00:00:0" in output
+    assert f"ffplay -ss {output.split('-ss ')[1][0]} {ramp_video}" in output
+
+
+def test_failed_video_sets_the_exit_code(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_load_embedder", lambda config: FakeEmbedder())
+    (tmp_path / "bad.mp4").write_bytes(b"junk")
+    assert main(["--data-dir", str(tmp_path / "data"), "index", str(tmp_path)]) == 1
+    assert "1 failed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("query,message", [("cat", "no index yet"), (" ", "empty")])
+def test_search_errors_are_readable(tmp_path, capsys, query, message):
+    assert main(["--data-dir", str(tmp_path / "none"), "search", query]) == 1
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.slow
+def test_real_model_end_to_end(tmp_path, capsys):
+    for color in ["red", "blue"]:
+        make_video(tmp_path / f"{color}.mp4", f"color={color}:d=3:r=10:s=64x64")
+    data = ["--data-dir", str(tmp_path / "data")]
+    assert main([*data, "index", str(tmp_path)]) == 0
+    capsys.readouterr()
+    for query, expected in [("blue", "blue.mp4"), ("kırmızı", "red.mp4")]:
+        main([*data, "search", query, "-k", "1"])
+        assert expected in capsys.readouterr().out

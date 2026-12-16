@@ -27,10 +27,14 @@ def normalize_query(text: str) -> str:
 
 def _load_cached_first(loader: Any, name: str, **options: Any) -> Any:
     """Load from the local cache, contacting Hugging Face only on first use."""
+    # Progress bars are only worth showing for a download.
+    transformers_logging.disable_progress_bar()
     try:
         return loader.from_pretrained(name, local_files_only=True, **options)
     except OSError:
         pass
+    finally:
+        transformers_logging.enable_progress_bar()
     try:
         return loader.from_pretrained(name, **options)
     except (OSError, ValueError) as error:
