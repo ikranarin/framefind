@@ -110,12 +110,14 @@ def test_run_queries_and_report():
         "frames": 9,
         "model_load_seconds": 1,
         "index_seconds": None,
+        "peak_gpu_mb": 900,
         "search_ms_median": 5,
         "summary": summarize_groups(results),
         "results": results,
     }
     text = format_run(run)
     assert "| all | 2 | 50.0% | 100.0% | 100.0% | 0.750 |" in text
+    assert "peak GPU memory 900 MB" in text
     assert "q (tr): 2, top was b.mp4 @ 1" in text
     assert "0.020 none (en)" in text
 

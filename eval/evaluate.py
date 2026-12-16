@@ -128,6 +128,8 @@ def run_queries(queries: Sequence[Json], search: Callable[[str], list[Moment]]) 
 
 def evaluate(videos: Path, config: Config) -> Json:
     """Index ``videos`` if needed, run all queries and return settings and results."""
+    import torch
+
     from framefind.embed import Embedder
 
     queries = load_queries()
@@ -152,6 +154,10 @@ def evaluate(videos: Path, config: Config) -> Json:
     results = run_queries(
         queries, lambda text: search_moments(text, config, lambda: embedder, top_k=DEPTH)
     )
+    peak_gpu_mb = None
+    if torch.cuda.is_available():
+        # Reserved rather than allocated: it is what other programs cannot use.
+        peak_gpu_mb = round(torch.cuda.max_memory_reserved() / 2**20)
     return {
         "model": config.model_name,
         "fps": config.fps,
@@ -161,6 +167,8 @@ def evaluate(videos: Path, config: Config) -> Json:
         "model_load_seconds": round(load_seconds, 2),
         # Only meaningful if this run did all the work.
         "index_seconds": round(index_seconds, 2) if report.frames == frame_count else None,
+        # Excludes the CUDA context, a few hundred MB; covers indexing only if it ran.
+        "peak_gpu_mb": peak_gpu_mb,
         "search_ms_median": round(statistics.median(result["ms"] for result in results), 2),
         "summary": summarize_groups(results),
         "results": results,
@@ -174,7 +182,8 @@ def format_run(run: Json) -> str:
         f"{run['model']}, {run['fps']:g} fps, merge {run['merge_seconds']:g} s, "
         f"{run['videos']} videos, {run['frames']} frames",
         f"model load {run['model_load_seconds']} s, indexing {indexing}, "
-        f"search {run['search_ms_median']} ms (median, model loaded)",
+        f"search {run['search_ms_median']} ms (median, model loaded), "
+        f"peak GPU memory {run['peak_gpu_mb']} MB",
         "",
         "| Group | Queries | " + " | ".join(f"R@{k}" for k in KS) + " | MRR |",
         "|---|---|" + "---|" * (len(KS) + 1),
