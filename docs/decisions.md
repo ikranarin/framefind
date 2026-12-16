@@ -70,3 +70,8 @@ The blind spot is an edit that preserves both size and modification time, which 
 A 20-second scene produces about 20 similar hits. After picking the best frame, other hits
 in the same video within 5 seconds of it are dropped, so results show different moments. A
 scene longer than that can still appear more than once.
+
+The first real test showed the cost: a correct frame was dropped because a better-scoring
+wrong one was 5 seconds away.
+
+**Revisit when** there is an evaluation set to tune the window against.
