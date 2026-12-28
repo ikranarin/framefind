@@ -1,4 +1,6 @@
 import os
+import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -6,7 +8,7 @@ from conftest import make_video
 
 from framefind import index as index_module
 from framefind.config import Config, FramefindError
-from framefind.index import FrameIndex, index_folder
+from framefind.index import FrameIndex, LiveIndex, index_folder
 
 
 class FakeEmbedder:
@@ -191,3 +193,58 @@ def test_failed_first_run_does_not_pin_the_model(ramp_video, config):
     with pytest.raises(FramefindError, match="cannot load"):
         run(ramp_video, typo, fail)
     assert run(ramp_video, config).indexed == 1
+
+
+def test_find_video_and_frame_by_hash(ramp_video, config):
+    run(ramp_video, config)
+    with FrameIndex(config.data_dir) as index:
+        sha256 = index.videos()[0].sha256
+        assert index.search(DARK, 1)[0].sha256 == sha256
+        assert index.find_video(sha256) == ramp_video
+        assert index.find_video("other") is None
+        assert index.has_frame(sha256, 5.0)
+        assert not index.has_frame(sha256, 5.5)
+        assert not index.has_frame("other", 5.0)
+
+
+def test_live_index_opens_once_and_follows_changes(ramp_video, config):
+    live = LiveIndex(config)
+    with pytest.raises(FramefindError, match="no index yet"), live.open():
+        pass
+    run(ramp_video, config)
+    with live.open() as first:
+        assert len(first) == 6
+    with live.open() as again:
+        assert again is first
+
+    make_video(ramp_video.parent / "z.mp4", "color=white:d=1:r=10:s=64x64")
+    run(ramp_video, config)
+    with live.open() as updated:
+        assert len(updated) == 7
+        assert len(updated.search(DARK, 10)) == 7
+    live.close()
+
+
+def test_live_index_notices_a_rebuilt_index(ramp_video, config):
+    live = LiveIndex(config)
+    run(ramp_video, config)
+    with live.open():
+        pass
+    shutil.rmtree(config.data_dir)
+    with pytest.raises(FramefindError, match="no index yet"), live.open():
+        pass
+    run(ramp_video, Config(data_dir=config.data_dir, model_name="other"))
+    with pytest.raises(FramefindError, match="was built with"), live.open():
+        pass
+
+
+def test_live_index_works_from_other_threads(ramp_video, config):
+    run(ramp_video, config)
+    live = LiveIndex(config)
+
+    def search(_):
+        with live.open() as index:
+            return len(index.search(DARK, 6))
+
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(search, range(20))) == [6] * 20

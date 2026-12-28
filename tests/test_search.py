@@ -17,13 +17,19 @@ class FakeEmbedder:
 
 
 def test_nearby_hits_become_one_moment():
-    hits = [Hit(A, 10, 0.9), Hit(A, 11, 0.8), Hit(B, 10, 0.7), Hit(A, 15, 0.6), Hit(A, 16, 0.5)]
+    hits = [
+        Hit(A, 10, 0.9, "x"),
+        Hit(A, 11, 0.8, "x"),
+        Hit(B, 10, 0.7, "x"),
+        Hit(A, 15, 0.6, "x"),
+        Hit(A, 16, 0.5, "x"),
+    ]
     moments = merge_hits(hits, 5, 10)
     assert [(m.path, m.timestamp) for m in moments] == [(A, 10), (B, 10), (A, 16)]
 
 
 def test_top_k_limit():
-    assert len(merge_hits([Hit(A, i * 100, 0.5) for i in range(9)], 5, 3)) == 3
+    assert len(merge_hits([Hit(A, i * 100, 0.5, "x") for i in range(9)], 5, 3)) == 3
 
 
 @pytest.mark.parametrize(
@@ -31,14 +37,14 @@ def test_top_k_limit():
     [(192.0, "00:03:12", "192"), (3725.5, "01:02:05", "3725.5"), (0.0, "00:00:00", "0")],
 )
 def test_moment_formatting(seconds, clock, start):
-    moment = Moment(A, seconds, 0.5)
+    moment = Moment(A, seconds, 0.5, "x")
     assert moment.clock == clock
     assert moment.play_command == f"ffplay -ss {start} /a.mp4"
 
 
 def test_play_command_survives_the_shell():
     path = "/my videos/it's $HOME.mp4"
-    assert shlex.split(Moment(Path(path), 1, 0.5).play_command)[-1] == path
+    assert shlex.split(Moment(Path(path), 1, 0.5, "x").play_command)[-1] == path
 
 
 def test_search_looks_past_one_long_scene(tmp_path):

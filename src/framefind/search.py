@@ -29,6 +29,7 @@ class Moment:
     path: Path
     timestamp: float
     score: float
+    sha256: str
 
     @property
     def clock(self) -> str:
@@ -57,8 +58,20 @@ def merge_hits(hits: Iterable[Hit], merge_seconds: float, top_k: int) -> list[Mo
             hit.path == moment.path and abs(hit.timestamp - moment.timestamp) <= merge_seconds
             for moment in moments
         ):
-            moments.append(Moment(hit.path, hit.timestamp, hit.score))
+            moments.append(Moment(hit.path, hit.timestamp, hit.score, hit.sha256))
     return moments
+
+
+def find_moments(
+    index: FrameIndex, vector: np.ndarray, merge_seconds: float, top_k: int
+) -> list[Moment]:
+    """Return the ``top_k`` best moments for a query vector, best first."""
+    count = top_k * 10
+    while True:
+        moments = merge_hits(index.search(vector, count), merge_seconds, top_k)
+        if len(moments) == top_k or count >= len(index):
+            return moments
+        count *= 4  # merging used up the candidates; look further down the ranking
 
 
 def search_moments(
@@ -70,10 +83,4 @@ def search_moments(
         index.check_setting("model", config.model_name)
         if len(index) == 0:
             return []
-        vector = load_embedder().embed_text(query)
-        count = top_k * 10
-        while True:
-            moments = merge_hits(index.search(vector, count), config.merge_seconds, top_k)
-            if len(moments) == top_k or count >= len(index):
-                return moments
-            count *= 4  # merging used up the candidates; look further down the ranking
+        return find_moments(index, load_embedder().embed_text(query), config.merge_seconds, top_k)

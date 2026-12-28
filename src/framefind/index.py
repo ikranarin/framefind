@@ -11,8 +11,10 @@ import fcntl
 import hashlib
 import os
 import sqlite3
+import threading
 import time
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from itertools import batched
 from pathlib import Path
@@ -70,6 +72,7 @@ class Hit:
     path: Path
     timestamp: float
     score: float
+    sha256: str
 
 
 class FrameIndex:
@@ -90,7 +93,8 @@ class FrameIndex:
                 raise FramefindError("another 'framefind index' is already running") from None
         elif not db_path.is_file():
             raise FramefindError("no index yet; run 'framefind index <folder>' first")
-        self._db = sqlite3.connect(db_path)
+        # LiveIndex shares one connection between server threads, behind a lock.
+        self._db = sqlite3.connect(db_path, check_same_thread=False)
         self._db.execute("PRAGMA foreign_keys = ON")
         self._vectors: faiss.IndexIDMap2 | None = None
         if self._faiss_path.is_file():
@@ -144,6 +148,20 @@ class FrameIndex:
         """Return all indexed videos."""
         rows = self._db.execute("SELECT id, path, size, mtime_ns, sha256 FROM videos ORDER BY path")
         return [VideoRecord(row[0], Path(row[1]), *row[2:]) for row in rows]
+
+    def find_video(self, sha256: str) -> Path | None:
+        """Return the path of the indexed video with this content hash."""
+        row = self._db.execute("SELECT path FROM videos WHERE sha256 = ?", (sha256,)).fetchone()
+        return None if row is None else Path(row[0])
+
+    def has_frame(self, sha256: str, timestamp: float) -> bool:
+        """Return whether a frame was sampled from this video at exactly ``timestamp``."""
+        row = self._db.execute(
+            "SELECT 1 FROM frames JOIN videos ON videos.id = video_id"
+            " WHERE sha256 = ? AND timestamp = ?",
+            (sha256, timestamp),
+        ).fetchone()
+        return row is not None
 
     def __len__(self) -> int:
         """Return the number of indexed frames."""
@@ -203,13 +221,64 @@ class FrameIndex:
         hits = []
         for frame_id, score in zip(ids[0].tolist(), scores[0].tolist(), strict=True):
             row = self._db.execute(
-                "SELECT path, timestamp FROM frames JOIN videos ON videos.id = video_id"
+                "SELECT path, timestamp, sha256 FROM frames JOIN videos ON videos.id = video_id"
                 " WHERE frames.id = ?",
                 (frame_id,),
             ).fetchone()
             if row is not None:  # None if a writer is between its two save steps
-                hits.append(Hit(Path(row[0]), row[1], score))
+                hits.append(Hit(Path(row[0]), row[1], score, row[2]))
         return hits
+
+
+class LiveIndex:
+    """A read-only index kept in memory, reopened when an indexing run has changed it."""
+
+    def __init__(self, config: Config) -> None:
+        """Remember which index to use; nothing is opened until it is needed."""
+        self._config = config
+        self._lock = threading.Lock()
+        self._index: FrameIndex | None = None
+        self._version: tuple[tuple[int, int], ...] | None = None
+
+    def _current_version(self) -> tuple[tuple[int, int], ...] | None:
+        # Every save replaces the FAISS file, so its identity changes even if its size
+        # does not. The database is included to notice a deleted and rebuilt index.
+        try:
+            faiss_stat = os.stat(self._config.data_dir / "index.faiss")
+            db_stat = os.stat(self._config.data_dir / "index.db")
+        except FileNotFoundError:
+            return None
+        return (faiss_stat.st_ino, faiss_stat.st_mtime_ns), (db_stat.st_dev, db_stat.st_ino)
+
+    @contextmanager
+    def open(self) -> Iterator[FrameIndex]:
+        """Lend out the up-to-date index to one thread at a time.
+
+        Raises FramefindError if there is no index or it was built with another model.
+        """
+        with self._lock:
+            # Taken before opening: a save in between only causes one extra reload.
+            version = self._current_version()
+            if self._index is None or version is None or version != self._version:
+                self._close()
+                index = FrameIndex(self._config.data_dir)
+                try:
+                    index.check_setting("model", self._config.model_name)
+                except BaseException:
+                    index.close()
+                    raise
+                self._index, self._version = index, version
+            yield self._index
+
+    def close(self) -> None:
+        """Release the files."""
+        with self._lock:
+            self._close()
+
+    def _close(self) -> None:
+        if self._index is not None:
+            self._index.close()
+            self._index = None
 
 
 @dataclass

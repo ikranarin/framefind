@@ -16,7 +16,7 @@ from framefind.search import Moment
 
 
 def moment(video, timestamp, score=0.1):
-    return Moment(Path("/videos") / video, timestamp, score)
+    return Moment(Path("/videos") / video, timestamp, score, "x")
 
 
 def answer(video, start, end):
