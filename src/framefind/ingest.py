@@ -90,6 +90,35 @@ def sample_frames(path: Path, fps: float, size: int) -> Iterator[tuple[float, np
         raise VideoError("no frames could be decoded")
 
 
+def save_frame(path: Path, timestamp: float, output: Path, max_size: tuple[int, int]) -> None:
+    """Save the frame shown at ``timestamp`` as a JPEG that fits in ``max_size``.
+
+    ``output`` appears only once it is complete. Raises VideoError if ffmpeg fails.
+    """
+    width, height = max_size
+    scale = f"scale={width}:{height}:force_original_aspect_ratio=decrease"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+        temporary = Path(folder) / "frame.jpg"
+        # Seeking returns the first frame at or after the timestamp. In the last moments
+        # of a video there may be none; the last frame is then the one on screen.
+        attempts = [
+            (timestamp, ["-frames:v", "1"]),
+            (max(timestamp - 2, 0), ["-update", "1"]),
+        ]
+        message = ""
+        for start, frames in attempts:
+            command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(start)]
+            command += ["-i", f"file:{path}", "-map", "0:V:0", "-vf", scale, *frames]
+            command += ["-q:v", "3", str(temporary)]
+            result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+            if result.returncode == 0 and temporary.is_file():
+                os.replace(temporary, output)
+                return
+            message = result.stderr
+    raise VideoError(_run_error(message, "no frame could be decoded"))
+
+
 def file_stat(path: Path) -> tuple[int, int]:
     """Return ``(size in bytes, modification time in nanoseconds)``."""
     stat = os.stat(path)

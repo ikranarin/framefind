@@ -5,7 +5,7 @@ import pytest
 from conftest import make_video
 
 from framefind.config import FramefindError
-from framefind.ingest import VideoError, find_videos, probe_duration, sample_frames
+from framefind.ingest import VideoError, find_videos, probe_duration, sample_frames, save_frame
 
 
 def test_find_videos_recurses_and_filters(tmp_path):
@@ -70,3 +70,30 @@ def test_stopping_early_is_clean(ramp_video):
     frames = sample_frames(ramp_video, 1, 16)
     next(frames)
     frames.close()
+
+
+def read_jpeg(path, size):
+    command = ["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    data = subprocess.run(command, check=True, capture_output=True).stdout
+    return np.frombuffer(data, np.uint8).reshape(size, size, 3)
+
+
+@pytest.mark.parametrize("timestamp", [0, 2, 5])
+def test_saved_frame_is_the_indexed_one(ramp_video, tmp_path, timestamp):
+    image = tmp_path / "new folder" / "frame.jpg"
+    save_frame(ramp_video, timestamp, image, (32, 32))
+    sampled = dict(sample_frames(ramp_video, 1, 32))[timestamp]
+    assert np.mean(read_jpeg(image, 32)) == pytest.approx(np.mean(sampled), abs=4)
+    assert list(image.parent.iterdir()) == [image]
+
+
+def test_saved_frame_past_the_last_one(ramp_video, tmp_path):
+    save_frame(ramp_video, 5.45, tmp_path / "frame.jpg", (32, 32))
+    assert np.mean(read_jpeg(tmp_path / "frame.jpg", 32)) > 240
+
+
+def test_saved_frame_from_a_corrupt_file(tmp_path):
+    (tmp_path / "bad.mp4").write_bytes(b"junk")
+    with pytest.raises(VideoError):
+        save_frame(tmp_path / "bad.mp4", 0, tmp_path / "frame.jpg", (32, 32))
+    assert not (tmp_path / "frame.jpg").exists()

@@ -35,6 +35,10 @@ class Config:
     """Minimum time between index saves during a long run."""
     serve_device: str = "cpu"
     """Where the web server runs the text model; "cpu" leaves the GPU free for indexing."""
+    serve_port: int = 8000
+    """Default port of the web server."""
+    serve_top_k: int = 12
+    """Moments shown on the web page."""
 
     def __post_init__(self) -> None:
         """Reject values that would fail obscurely later."""
