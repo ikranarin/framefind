@@ -4,7 +4,7 @@ import torch
 from transformers import AutoImageProcessor
 
 from framefind.config import Config, FramefindError
-from framefind.embed import Embedder, normalize_query
+from framefind.embed import Embedder, QueryEmbedder, normalize_query
 
 MODEL = Config.model_name
 
@@ -62,6 +62,13 @@ def test_text_matches_the_right_image(embedder):
     images = embedder.embed_images([solid(size, (255, 0, 0)), solid(size, (0, 0, 255))])
     for query, expected in [("red", 0), ("blue", 1), ("kırmızı", 0), ("mavi", 1)]:
         assert np.argmax(images @ embedder.embed_text(query)) == expected
+
+
+@pytest.mark.slow
+def test_text_only_model_gives_the_same_vectors(embedder):
+    text_only = QueryEmbedder(MODEL)
+    for query in ["a red car", "kalabalık bir sokak"]:
+        assert text_only.embed_text(query) @ embedder.embed_text(query) > 0.9999
 
 
 @pytest.mark.slow

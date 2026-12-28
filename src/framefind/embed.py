@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 import torch
-from transformers import AutoModel, AutoTokenizer
+from transformers import AutoModel, AutoTokenizer, SiglipTextModel
 from transformers.utils import logging as transformers_logging
 
 from framefind.config import FramefindError
@@ -41,14 +41,54 @@ def _load_cached_first(loader: Any, name: str, **options: Any) -> Any:
         raise FramefindError(f"cannot load model '{name}': {error}") from error
 
 
+def _dtype_for(device: str) -> torch.dtype:
+    return torch.float16 if device.startswith("cuda") else torch.float32
+
+
+def _tokenize(tokenizer: Any, text: str) -> torch.Tensor:
+    # Only the ids, no attention mask: SigLIP was trained attending to the padding too.
+    return tokenizer(
+        [normalize_query(text)],
+        padding="max_length",
+        max_length=TEXT_LENGTH,
+        truncation=True,
+        return_tensors="pt",
+    )["input_ids"]
+
+
+def _unit(vectors: torch.Tensor) -> np.ndarray:
+    return torch.nn.functional.normalize(vectors.float(), dim=-1).cpu().numpy()
+
+
+class QueryEmbedder:
+    """Only the text half of the model, for searching an index that already exists.
+
+    Gives the same query vectors as ``Embedder`` with much less memory.
+    """
+
+    def __init__(self, model_name: str, device: str = "cpu") -> None:
+        """Load the text model, downloading it on first use."""
+        transformers_logging.set_verbosity_error()
+        self.device = device
+        self._tokenizer = _load_cached_first(AutoTokenizer, model_name)
+        model = _load_cached_first(SiglipTextModel, model_name, dtype=_dtype_for(device))
+        self._model = model.to(device).eval()
+
+    @torch.inference_mode()
+    def embed_text(self, text: str) -> np.ndarray:
+        """Embed one query; returns a float32 unit vector."""
+        input_ids = _tokenize(self._tokenizer, text).to(self.device)
+        return _unit(self._model(input_ids=input_ids).pooler_output)[0]
+
+
 class Embedder:
-    """The embedding model, on the GPU in half precision when one is available."""
+    """The full embedding model, on the GPU in half precision when one is available."""
 
     def __init__(self, model_name: str, device: str | None = None) -> None:
         """Load the model, downloading it on first use."""
         transformers_logging.set_verbosity_error()
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self._dtype = torch.float16 if self.device.startswith("cuda") else torch.float32
+        self._dtype = _dtype_for(self.device)
         self._tokenizer = _load_cached_first(AutoTokenizer, model_name)
         model = _load_cached_first(AutoModel, model_name, dtype=self._dtype)
         self._model = model.to(self.device).eval()
@@ -60,22 +100,10 @@ class Embedder:
         pixels = torch.from_numpy(np.stack(frames)).to(self.device)
         # Same as the model's own preprocessing: scale 0..255 to -1..1.
         pixels = pixels.permute(0, 3, 1, 2).to(self._dtype) / 127.5 - 1
-        return self._unit(self._model.get_image_features(pixel_values=pixels).pooler_output)
+        return _unit(self._model.get_image_features(pixel_values=pixels).pooler_output)
 
     @torch.inference_mode()
     def embed_text(self, text: str) -> np.ndarray:
         """Embed one query; returns a float32 unit vector."""
-        tokens = self._tokenizer(
-            [normalize_query(text)],
-            padding="max_length",
-            max_length=TEXT_LENGTH,
-            truncation=True,
-            return_tensors="pt",
-        )
-        # No attention mask: SigLIP was trained attending to the padding too.
-        input_ids = tokens["input_ids"].to(self.device)
-        return self._unit(self._model.get_text_features(input_ids=input_ids).pooler_output)[0]
-
-    @staticmethod
-    def _unit(vectors: torch.Tensor) -> np.ndarray:
-        return torch.nn.functional.normalize(vectors.float(), dim=-1).cpu().numpy()
+        input_ids = _tokenize(self._tokenizer, text).to(self.device)
+        return _unit(self._model.get_text_features(input_ids=input_ids).pooler_output)[0]

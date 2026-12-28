@@ -33,6 +33,8 @@ class Config:
     """Moments returned by default."""
     checkpoint_seconds: float = 60.0
     """Minimum time between index saves during a long run."""
+    serve_device: str = "cpu"
+    """Where the web server runs the text model; "cpu" leaves the GPU free for indexing."""
 
     def __post_init__(self) -> None:
         """Reject values that would fail obscurely later."""
@@ -43,7 +45,8 @@ class Config:
     def from_env(cls, env: Mapping[str, str] | None = None, data_dir: Path | None = None) -> Config:
         """Build a config from defaults, ``FRAMEFIND_*`` variables and an explicit data directory.
 
-        Reads ``FRAMEFIND_DATA_DIR``, ``FRAMEFIND_MODEL`` and ``FRAMEFIND_FPS``.
+        Reads ``FRAMEFIND_DATA_DIR``, ``FRAMEFIND_MODEL``, ``FRAMEFIND_FPS`` and
+        ``FRAMEFIND_SERVE_DEVICE``.
         """
         env = os.environ if env is None else env
         if data_dir is None:
@@ -61,4 +64,5 @@ class Config:
             data_dir=data_dir.expanduser(),
             model_name=env.get("FRAMEFIND_MODEL") or cls.model_name,
             fps=fps,
+            serve_device=env.get("FRAMEFIND_SERVE_DEVICE") or cls.serve_device,
         )

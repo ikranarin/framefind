@@ -11,9 +11,15 @@ def test_default_data_dir_is_outside_the_repo():
 
 def test_environment_overrides():
     config = Config.from_env(
-        {"FRAMEFIND_DATA_DIR": "/a", "FRAMEFIND_MODEL": "m", "FRAMEFIND_FPS": "2"}
+        {
+            "FRAMEFIND_DATA_DIR": "/a",
+            "FRAMEFIND_MODEL": "m",
+            "FRAMEFIND_FPS": "2",
+            "FRAMEFIND_SERVE_DEVICE": "cuda",
+        }
     )
     assert (config.data_dir, config.model_name, config.fps) == (Path("/a"), "m", 2.0)
+    assert config.serve_device == "cuda"
 
 
 def test_explicit_data_dir_beats_environment():
