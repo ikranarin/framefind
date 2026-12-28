@@ -24,6 +24,7 @@ from framefind.index import LiveIndex
 from framefind.ingest import VideoError, save_frame
 from framefind.search import Moment, TextEmbedder, find_moments
 
+PAGE = Path(__file__).parent / "web" / "index.html"
 THUMBNAIL_SIZE = (640, 480)
 # A thumbnail's address contains the video's content hash, so it never changes.
 CACHE_FOREVER = {"Cache-Control": "private, max-age=31536000, immutable"}
@@ -70,6 +71,10 @@ def create_app(config: Config, load_embedder: Callable[[], TextEmbedder]) -> Fas
         if path is None or not path.is_file():
             raise HTTPException(404, "video not found")
         return path
+
+    @app.get("/")
+    def page() -> FileResponse:
+        return FileResponse(PAGE, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/search")
     def search(

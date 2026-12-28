@@ -47,6 +47,13 @@ def test_search(client, ramp_video):
     assert response.json()["ms"] >= 0
 
 
+def test_page(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "framefind" in response.text
+
+
 @pytest.mark.parametrize("params,status", [({"q": " "}, 400), ({}, 422), ({"q": "x", "k": 0}, 422)])
 def test_bad_searches(client, params, status):
     assert client.get("/api/search", params=params).status_code == status
