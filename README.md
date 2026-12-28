@@ -25,11 +25,20 @@ uv sync
 uv run framefind index ~/videos
 uv run framefind search "a yellow umbrella"
 uv run framefind search "kalabalık bir sokak" --top-k 3
+uv run framefind serve
 ```
 
 Each result shows a similarity score, the video and time, and a command that plays it from
 that moment. Scores are only for ranking, not percentages: correct matches here score
 between about 0.05 and 0.21.
+
+`serve` opens the same search in the browser, at <http://127.0.0.1:8000> (change the port with
+`--port`). Results have preview images, and clicking one plays the video from that moment. The
+model is loaded once, when the server starts. If the browser cannot play a file, as with some
+MKV and AVI videos, the page shows the `ffplay` command instead.
+
+The server accepts connections from this computer only, serves only indexed videos, and does
+not log queries. It can stay open while `index` runs: new videos appear in the next search.
 
 Run `index` again after adding, changing or deleting videos. Unchanged files are skipped, and
 videos deleted from the folder are removed from the index.
@@ -39,6 +48,7 @@ videos deleted from the folder are removed from the index.
 | Index location | `~/.local/share/framefind` | `--data-dir` (before the command) or `FRAMEFIND_DATA_DIR` |
 | Model | `google/siglip2-so400m-patch14-384` | `FRAMEFIND_MODEL` |
 | Frames per second | 1 | `FRAMEFIND_FPS` |
+| Device for the web server's model | `cpu` | `FRAMEFIND_SERVE_DEVICE`, for example `cuda` |
 
 An index keeps the model and frame rate it was built with. To change either, use a new index
 location, or delete the old one and index again.
@@ -93,6 +103,16 @@ Recall@1 by type of query:
 | Search with the model loaded (median) | 17 ms |
 | One `search` command, including startup | about 6 s |
 | Peak GPU memory | 3.8 GB |
+
+The web server, with its default of running on the CPU (Core i7-13700H):
+
+| Measurement | Result |
+|---|---|
+| Starting, including the model | about 4 s |
+| Search (median of 92 queries) | 224 ms |
+| Preview image, first time | 0.14 s for 720p, 0.55 s for 4K (medians) |
+| Preview image, saved from before | about 1 ms |
+| Memory | 2.7 GB of RAM, no GPU memory |
 
 ### A lighter model
 

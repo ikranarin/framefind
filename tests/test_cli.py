@@ -3,7 +3,7 @@ import pytest
 from conftest import make_video
 
 from framefind import cli
-from framefind.cli import build_parser, main
+from framefind.cli import build_parser, main, open_socket
 
 
 def test_parses_search():
@@ -11,7 +11,7 @@ def test_parses_search():
     assert (args.query, args.top_k) == ("a red car", 3)
 
 
-@pytest.mark.parametrize("argv", [[], ["index"], ["search", "x", "-k", "0"]])
+@pytest.mark.parametrize("argv", [[], ["index"], ["search", "x", "-k", "0"], ["serve", "-p", "x"]])
 def test_rejects_bad_arguments(argv):
     with pytest.raises(SystemExit):
         build_parser().parse_args(argv)
@@ -49,6 +49,18 @@ def test_failed_video_sets_the_exit_code(tmp_path, monkeypatch, capsys):
 def test_search_errors_are_readable(tmp_path, capsys, query, message):
     assert main(["--data-dir", str(tmp_path / "none"), "search", query]) == 1
     assert message in capsys.readouterr().err
+
+
+def test_server_listens_on_this_computer_only():
+    with open_socket(0) as listener:
+        assert listener.getsockname()[0] == "127.0.0.1"
+
+
+def test_port_in_use_fails_before_loading_the_model(tmp_path, capsys):
+    with open_socket(0) as listener:
+        port = str(listener.getsockname()[1])
+        assert main(["--data-dir", str(tmp_path), "serve", "--port", port]) == 1
+    assert f"cannot use port {port}" in capsys.readouterr().err
 
 
 @pytest.mark.slow

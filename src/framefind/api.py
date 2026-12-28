@@ -42,7 +42,11 @@ def _describe(moment: Moment) -> dict[str, Any]:
     }
 
 
-def create_app(config: Config, load_embedder: Callable[[], TextEmbedder]) -> FastAPI:
+def create_app(
+    config: Config,
+    load_embedder: Callable[[], TextEmbedder],
+    on_ready: Callable[[], None] = lambda: None,
+) -> FastAPI:
     """Create the web application; the model is loaded once, when the server starts."""
     index = LiveIndex(config)
     thumbnails = config.data_dir / "thumbnails"
@@ -54,6 +58,7 @@ def create_app(config: Config, load_embedder: Callable[[], TextEmbedder]) -> Fas
         app.state.embedder = await run_in_threadpool(load_embedder)
         # The first query is slower than the rest; take that hit before anyone waits.
         await run_in_threadpool(app.state.embedder.embed_text, "warm up")
+        on_ready()
         yield
         index.close()
 

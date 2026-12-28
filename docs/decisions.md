@@ -92,3 +92,34 @@ We then measured windows from 0 to 8 seconds on the
 did slightly better than 5, but only on one request, below the 4-query rule, so 5 stayed.
 
 **Revisit when** a larger evaluation set shows a clearer difference.
+
+## Web server: text model only, on the CPU
+
+Searching needs a vector for the query; the frames already have theirs. The server therefore
+loads only the text half of the model. On all 92 evaluation queries it gives the same ranks
+as the full model.
+
+| Text model on | Time per query | Memory |
+|---|---|---|
+| GPU | 7 to 13 ms | 1.4 GB of GPU memory, plus about 0.3 GB for CUDA |
+| CPU | 185 to 230 ms | 2.6 GB of RAM |
+
+The aim, set in advance, was about 200 ms on the CPU, and the result is right at that limit.
+GPU memory decided it. Indexing next to a GPU text model did work, but peaked at 5.6 of 6.1
+GB, which leaves little margin and no room for a re-ranking model. A quarter of a second is
+still quick for someone typing a query. `FRAMEFIND_SERVE_DEVICE=cuda` switches it.
+
+**Revisit when** re-ranking is added, or searches start to feel slow.
+
+## Web server: private by construction
+
+- It listens on 127.0.0.1 and rejects requests addressed to any other host name, so other
+  devices, and websites that point their own domain at this address, cannot use it.
+- Videos are requested by content hash and looked up in the index. No request contains a file
+  path, so none can reach another file.
+- The page is a single file without external scripts, fonts or a build step.
+
+Preview images are made by ffmpeg when first shown and kept in the index directory. Making them
+all while indexing would slow down every run for images that are mostly never seen.
+
+**Revisit when** the server should be reachable from other devices. That needs a login first.
