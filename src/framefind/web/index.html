@@ -96,6 +96,19 @@
   }
   form button:hover { filter: brightness(1.1); }
 
+  .examples { display: none; }
+  .home .examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .examples button {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .examples button:hover { border-color: var(--accent); color: var(--ink); }
+
   main { max-width: 1320px; margin: 0 auto; padding: 4px 28px 56px; }
   #status { min-height: 24px; margin: 0 0 14px; color: var(--muted); font-size: 14px; }
   .home #status { text-align: center; }
@@ -133,7 +146,7 @@
   /* Fills the sides of portrait videos. */
   .frame .backdrop { object-fit: cover; filter: blur(18px) brightness(0.7); transform: scale(1.15); }
   .frame img.broken { visibility: hidden; }
-  .clock {
+  .clock, .score {
     position: absolute;
     right: 8px;
     bottom: 8px;
@@ -145,10 +158,19 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
+  .score { right: auto; left: 8px; font-weight: 400; opacity: 0; transition: opacity 0.15s; }
+  .result:hover .score, .result:focus-visible .score { opacity: 1; }
   .result:hover .frame, .result[aria-current] .frame { box-shadow: 0 0 0 3px var(--accent); }
-  .caption { display: flex; gap: 12px; padding: 9px 2px 0; font-size: 14px; }
-  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-  .score { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .name {
+    display: block;
+    min-width: 0;
+    padding: 9px 2px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 550;
+  }
 
   /* While a video plays, the results become a list beside it. */
   @media (min-width: 900px) {
@@ -169,8 +191,7 @@
       padding: 4px;
     }
     .playing .result { display: grid; grid-template-columns: 158px 1fr; gap: 13px; align-items: center; }
-    .playing .caption { flex-direction: column; gap: 2px; padding: 0; min-width: 0; }
-    .playing .name { flex: none; }
+    .playing .name { padding: 0; }
   }
   @media (max-width: 899px) { #player { margin-bottom: 26px; } }
 
@@ -203,12 +224,18 @@
 <body class="home">
 <header>
   <h1><a href="/">framefind</a></h1>
-  <p class="intro">Describe a moment in your own words, in any language.</p>
+  <p class="intro">Describe a moment in your own words, in English or Turkish.</p>
   <form role="search">
     <input id="query" type="search" name="q" maxlength="500" autocomplete="off" autofocus
       aria-label="Describe a moment" placeholder="A yellow parasail over the sea">
     <button>Search</button>
   </form>
+  <div class="examples" role="group" aria-label="Example searches">
+    <button type="button" lang="en">a red and yellow palace on a forested hill</button>
+    <button type="button" lang="tr">nehirde uzun bir yük mavnası</button>
+    <button type="button" lang="en">a hotel with swimming pools seen from above</button>
+    <button type="button" lang="tr">gece dönme dolaplı bir lunapark</button>
+  </div>
 </header>
 
 <main>
@@ -266,17 +293,16 @@ function resultItem(result, position) {
   button.type = "button";
   button.setAttribute("aria-label", `Play ${result.name} from ${result.clock}`);
   const frame = element("span", "frame");
+  const score = element("span", "score", `score ${(Math.round(result.score * 100) / 100).toFixed(2)}`);
+  score.title = "Similarity: useful for comparing results, not a percentage";
   const eager = position < 12; // about one screen
   frame.append(
     image(result.thumb_url, "backdrop", eager),
     image(result.thumb_url, "", eager),
+    score,
     element("span", "clock", result.clock),
   );
-  const caption = element("span", "caption");
-  const score = element("span", "score", (Math.round(result.score * 100) / 100).toFixed(2));
-  score.title = "Similarity: useful for comparing results, not a percentage";
-  caption.append(element("span", "name", result.name), score);
-  button.append(frame, caption);
+  button.append(frame, element("span", "name", result.name));
   button.addEventListener("click", () => play(result, button));
   const item = document.createElement("li");
   item.append(button);
@@ -350,7 +376,8 @@ async function search(text) {
     showStatus(
       count === 0
         ? "The index contains no videos."
-        : `${count} closest ${count === 1 ? "moment" : "moments"}, best first. Found in ${Math.round(data.ms)} ms.`,
+        : `${count} closest ${count === 1 ? "moment" : "moments"} in ${Math.round(data.ms)} ms. ` +
+            "The closest are always shown, even if your videos don't contain what you searched for.",
     );
   } catch (error) {
     if (error.name === "AbortError") return;
@@ -383,6 +410,12 @@ $("form").addEventListener("submit", (event) => {
   history.pushState(null, "", `/?${new URLSearchParams({ q: text })}`);
   openAddress();
 });
+for (const example of document.querySelectorAll(".examples button")) {
+  example.addEventListener("click", () => {
+    query.value = example.textContent;
+    $("form").requestSubmit();
+  });
+}
 window.addEventListener("popstate", openAddress);
 video.addEventListener("loadedmetadata", start);
 video.addEventListener("error", () => { if (video.getAttribute("src")) showFallback(); });
