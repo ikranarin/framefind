@@ -1,5 +1,7 @@
 # framefind
 
+![Searching for a cargo barge in Turkish, then playing the best match from that moment](docs/images/demo.gif)
+
 Search your own videos by describing what you want to see. Everything runs locally: the only
 network access is downloading the model (4.5 GB) on first use.
 
@@ -52,6 +54,25 @@ videos deleted from the folder are removed from the index.
 
 An index keeps the model and frame rate it was built with. To change either, use a new index
 location, or delete the old one and index again.
+
+## Try it with the demo videos
+
+The example searches on the web page were chosen for these three videos from Pexels. Download
+them into one folder under these names:
+
+| File name | Video |
+|---|---|
+| `mississippi_river_montage.mp4` | <https://www.pexels.com/video/a-video-montage-of-locations-around-mississippi-river-4060782/> |
+| `lisbon_sintra_aerial.mp4` | <https://www.pexels.com/video/4823566/> |
+| `cancun_beach_montage.mp4` | <https://www.pexels.com/video/a-video-montage-of-a-beach-in-cancun-7136306/> |
+
+```sh
+uv run framefind index ~/videos/framefind-demo
+uv run framefind serve
+```
+
+Then open <http://127.0.0.1:8000> and click an example. With other videos the examples still
+return results, but not meaningful ones.
 
 ## How it works
 
