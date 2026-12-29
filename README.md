@@ -17,7 +17,11 @@ second.
 
 ## Setup
 
-Requires Python 3.12, [uv](https://docs.astral.sh/uv/) and ffmpeg (which provides `ffprobe`
+Requires Linux, macOS (Apple silicon) or WSL2. It does not run directly on Windows, because it
+locks the index with `fcntl`, which Windows does not have; use WSL2 there. It is developed and
+tested on Ubuntu 24.04 under WSL2, and has not been tested on macOS.
+
+Also requires Python 3.12, [uv](https://docs.astral.sh/uv/) and ffmpeg (which provides `ffprobe`
 and `ffplay`). An NVIDIA GPU is used if present; otherwise the model runs on the CPU, more
 slowly.
 
@@ -197,3 +201,8 @@ uv run pytest                 # everything; downloads the model on first run
 uv run pytest -m "not slow"   # without the real model
 uv run ruff format . && uv run ruff check .
 ```
+
+## License
+
+[MIT](LICENSE). The test and demo videos are not part of this repository and have their own
+licenses.

@@ -24,6 +24,22 @@ The videos are not in the repository. Five pairs (`foamy-waves`, `rainy-umbrella
 `blue-cap`, `headscarf-shawl` and `cups-on-shelves`) were reworded from week 1 because the
 original wording was vague, unnatural, inaccurate or matched scenes it was not meant to.
 
+## Test videos
+
+| File name | Source |
+|---|---|
+| `cancun_beach_montage.mp4` | [Pexels 7136306](https://www.pexels.com/video/a-video-montage-of-a-beach-in-cancun-7136306/) |
+| `green_heron_nature.mp4` | [Pexels 9401427](https://www.pexels.com/video/9401427/) |
+| `lisbon_sintra_aerial.mp4` | [Pexels 4823566](https://www.pexels.com/video/4823566/) |
+| `mississippi_river_montage.mp4` | [Pexels 4060782](https://www.pexels.com/video/a-video-montage-of-locations-around-mississippi-river-4060782/) |
+| `cat.mp4` | not recorded yet |
+| `christmas tree in home.mp4` | not recorded yet |
+| `crowded street.mp4` | not recorded yet |
+| `flower shop.mp4` | not recorded yet |
+| `man making coffee.mp4` | not recorded yet |
+| `sea and sky.mp4` | not recorded yet |
+| `snowy lake.mp4` | not recorded yet |
+
 ## Running it
 
 ```sh
