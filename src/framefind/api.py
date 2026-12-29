@@ -49,7 +49,6 @@ def create_app(
 ) -> FastAPI:
     """Create the web application; the model is loaded once, when the server starts."""
     index = LiveIndex(config)
-    thumbnails = config.data_dir / "thumbnails"
     # A page of results asks for many at once, and decoding 4K video is heavy.
     thumbnail_slots = threading.Semaphore(4)
 
@@ -101,7 +100,7 @@ def create_app(
         with index.open() as current:
             if not current.has_frame(sha256, timestamp):
                 raise HTTPException(404, "frame not found")
-        image = thumbnails / sha256 / f"{timestamp}.jpg"
+        image = config.thumbnail_dir / sha256 / f"{timestamp}.jpg"
         if not image.is_file():
             with thumbnail_slots:
                 try:

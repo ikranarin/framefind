@@ -45,6 +45,11 @@ class Config:
         if not (math.isfinite(self.fps) and self.fps > 0):
             raise FramefindError(f"fps must be a positive number, got {self.fps}")
 
+    @property
+    def thumbnail_dir(self) -> Path:
+        """Where the web server keeps preview images, in one directory per video."""
+        return self.data_dir / "thumbnails"
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None, data_dir: Path | None = None) -> Config:
         """Build a config from defaults, ``FRAMEFIND_*`` variables and an explicit data directory.

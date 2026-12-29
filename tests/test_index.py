@@ -248,3 +248,42 @@ def test_live_index_works_from_other_threads(ramp_video, config):
 
     with ThreadPoolExecutor(4) as pool:
         assert list(pool.map(search, range(20))) == [6] * 20
+
+
+def test_reading_during_the_first_run_does_not_wait_for_it(config):
+    """A web search used to fail with "database is locked" until the first save."""
+    with FrameIndex(config.data_dir, writable=True) as writer:
+        writer.check_setting("model", config.model_name)
+        with LiveIndex(config).open() as reader:
+            assert len(reader) == 0
+
+
+def test_a_database_without_tables_counts_as_no_index(config):
+    config.data_dir.mkdir()
+    (config.data_dir / "index.db").touch()
+    with pytest.raises(FramefindError, match="no index yet"):
+        FrameIndex(config.data_dir)
+
+
+def test_find_video_prefers_a_copy_that_exists(config, ramp_video):
+    with FrameIndex(config.data_dir, writable=True) as index:
+        add(index, "/gone.mp4", unit([1, 0]))
+        add(index, str(ramp_video), unit([1, 0]))
+        assert index.find_video("hash") == ramp_video
+        assert index.find_video("other") is None
+
+
+def test_previews_go_when_their_video_goes(ramp_video, config):
+    run(ramp_video, config)
+    with FrameIndex(config.data_dir) as index:
+        [video] = index.videos()
+    preview = config.thumbnail_dir / video.sha256 / "0.0.jpg"
+    preview.parent.mkdir(parents=True)
+    preview.touch()
+    copy = shutil.copy(ramp_video, ramp_video.with_name("copy.mp4"))
+    ramp_video.unlink()
+    run(ramp_video, config)
+    assert preview.exists()  # the copy still uses it
+    os.unlink(copy)
+    run(ramp_video, config)
+    assert not preview.parent.exists()

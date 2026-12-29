@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import os
+import shutil
 import sqlite3
 import threading
 import time
@@ -42,6 +43,8 @@ CREATE TABLE IF NOT EXISTS frames (
 );
 CREATE INDEX IF NOT EXISTS frames_by_video ON frames (video_id);
 """
+
+NO_INDEX = "no index yet; run 'framefind index <folder>' first"
 
 
 class ImageEmbedder(Protocol):
@@ -92,7 +95,7 @@ class FrameIndex:
                 self._lock.close()
                 raise FramefindError("another 'framefind index' is already running") from None
         elif not db_path.is_file():
-            raise FramefindError("no index yet; run 'framefind index <folder>' first")
+            raise FramefindError(NO_INDEX)
         # LiveIndex shares one connection between server threads, behind a lock.
         self._db = sqlite3.connect(db_path, check_same_thread=False)
         self._db.execute("PRAGMA foreign_keys = ON")
@@ -102,6 +105,9 @@ class FrameIndex:
         if writable:
             self._db.executescript(SCHEMA)
             self._repair()
+        elif not self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'frames'").fetchone():
+            self._db.close()  # opened in the instant before the first run creates its tables
+            raise FramefindError(NO_INDEX)
 
     def __enter__(self) -> FrameIndex:
         """Return the open index."""
@@ -136,9 +142,10 @@ class FrameIndex:
     def check_setting(self, key: str, value: str) -> None:
         """Fail if the index was built with a different value; an empty index adopts it."""
         row = self._db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-        if row is None or (self._lock is not None and len(self) == 0):
+        writable = self._lock is not None
+        if writable and (row is None or len(self) == 0):
             self._db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))
-        elif row[0] != value:
+        elif row is not None and row[0] != value:
             raise FramefindError(
                 f"this index was built with {key}={row[0]}, not {value}; "
                 f"use another --data-dir or delete {self._faiss_path.parent} and index again"
@@ -150,9 +157,15 @@ class FrameIndex:
         return [VideoRecord(row[0], Path(row[1]), *row[2:]) for row in rows]
 
     def find_video(self, sha256: str) -> Path | None:
-        """Return the path of the indexed video with this content hash."""
-        row = self._db.execute("SELECT path FROM videos WHERE sha256 = ?", (sha256,)).fetchone()
-        return None if row is None else Path(row[0])
+        """Return the path of the indexed video with this content hash.
+
+        Of several copies, one that still exists is preferred.
+        """
+        rows = self._db.execute(
+            "SELECT path FROM videos WHERE sha256 = ? ORDER BY path", (sha256,)
+        ).fetchall()
+        paths = [Path(row[0]) for row in rows]
+        return next((path for path in paths if path.is_file()), paths[0] if paths else None)
 
     def has_frame(self, sha256: str, timestamp: float) -> bool:
         """Return whether a frame was sampled from this video at exactly ``timestamp``."""
@@ -312,6 +325,12 @@ def _embed_video(
     return timestamps, np.concatenate(vectors)
 
 
+def _remove_thumbnails(config: Config, index: FrameIndex, hashes: set[str]) -> None:
+    """Delete the preview images of content that is no longer indexed."""
+    for sha256 in hashes - {video.sha256 for video in index.videos()}:
+        shutil.rmtree(config.thumbnail_dir / sha256, ignore_errors=True)
+
+
 def index_folder(
     folder: Path,
     config: Config,
@@ -332,11 +351,13 @@ def index_folder(
         index.check_setting("model", config.model_name)
         index.check_setting("fps", str(float(config.fps)))
         known = {video.path: video for video in index.videos()}
+        dropped: set[str] = set()
         last_save = time.monotonic()
         try:
             for path in known.keys() - set(paths):
                 if path.is_relative_to(root):
                     index.remove_video(known[path].id)
+                    dropped.add(known[path].sha256)
                     report.removed += 1
                     log(f"removed {path} (file is gone)")
             for number, path in enumerate(paths, 1):
@@ -354,6 +375,7 @@ def index_folder(
                         continue
                     if old:
                         index.remove_video(old.id)  # its content no longer exists
+                        dropped.add(old.sha256)
                     if embedder is None:
                         log("loading model...")
                         embedder = load_embedder()
@@ -373,4 +395,5 @@ def index_folder(
                     last_save = time.monotonic()
         finally:
             index.save()  # also on Ctrl-C: keep the videos finished so far
+            _remove_thumbnails(config, index, dropped)
     return report
