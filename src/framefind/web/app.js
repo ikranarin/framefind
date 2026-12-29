@@ -98,11 +98,11 @@ function percent(seconds, length) {
 
 function strip(moment) {
   const node = element("span", "strip");
-  const scores = answer.timelines[moment.video];
-  if (!scores?.length) return node;
+  const whole = answer.timelines[moment.video];
+  if (!whole?.length) return node;
   const mark = element("i");
-  mark.style.left = percent(moment.timestamp, scores.length);
-  node.append(curve(scores), mark);
+  mark.style.left = percent(moment.timestamp, whole.length);
+  node.append(curve(whole), mark);
   return node;
 }
 
@@ -112,17 +112,17 @@ function videoLength() {
 }
 
 function drawTimeline() {
-  const scores = answer?.timelines[current.video];
+  const whole = answer?.timelines[current.video];
   timeline.replaceChildren();
-  timeline.classList.toggle("plain", !scores?.length);
-  if (!scores?.length) return;
-  timeline.append(curve(scores), element("span", "head"));
+  timeline.classList.toggle("plain", !whole?.length);
+  if (!whole?.length) return;
+  timeline.append(curve(whole), element("span", "head"));
   for (const moment of answer.results.filter((other) => other.video === current.video)) {
     const marker = element("button", "moment");
     marker.type = "button";
     marker.tabIndex = -1; // the list of moments does the same for the keyboard
     marker.title = `Moment at ${clock(moment.timestamp)}`;
-    marker.style.left = percent(moment.timestamp, scores.length);
+    marker.style.left = percent(moment.timestamp, whole.length);
     marker.classList.toggle("current", moment === current);
     marker.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -201,7 +201,10 @@ function card(item, { label, time, timestamp, eager, onClick }) {
     element("span", "time", time),
   );
   film.append(frame);
-  button.append(film, element("span", "name", item.name));
+  const name = element("span", "name");
+  // Lets long names wrap between words instead of in the middle of one.
+  for (const part of item.name.split(/(?<=[_.-])/)) name.append(part, element("wbr"));
+  button.append(film, name);
   button.addEventListener("click", onClick);
   previewOnHover(button, frame, item.video_url, timestamp);
   const entry = element("li");

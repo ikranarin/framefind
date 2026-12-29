@@ -130,3 +130,15 @@ def test_search_by_picture(tmp_path):
     picture = np.zeros((30, 50, 3), np.uint8)
     [moment] = search_moments(picture, config, PhotoEmbedder, 1)
     assert moment.path == A
+
+
+@pytest.mark.parametrize("frames", [1, 100, 241, 285, 479, 3600])
+@pytest.mark.parametrize("position", [0, 0.36, 0.7, 0.999])
+def test_timeline_shows_a_peak_where_it_is(tmp_path, frames, position):
+    peak = int(position * frames)
+    vectors = np.tile(np.float32([[1, 0]]), (frames, 1))
+    vectors[peak] = UP
+    with FrameIndex(tmp_path, writable=True) as index:
+        index.add_video(A, (1, 1), "x", [float(i) for i in range(frames)], vectors)
+        scores = score_timeline(index, "x", UP).scores
+    assert np.argmax(scores) / len(scores) == pytest.approx(peak / frames, abs=1 / len(scores))

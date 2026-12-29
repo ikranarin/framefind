@@ -128,11 +128,12 @@ def score_timeline(index: FrameIndex, sha256: str, vector: np.ndarray) -> Timeli
     timestamps, scores = index.score_video(sha256, vector)
     if not timestamps:
         return Timeline(0, [])
+    points = min(TIMELINE_POINTS, len(scores))
+    # Spread evenly: np.array_split would put all longer stretches first and shift the rest.
+    starts = np.arange(points) * len(scores) // points
     # Best rather than average, so that a brief match in a long video stays visible.
-    stretches = np.array_split(scores, min(TIMELINE_POINTS, len(scores)))
-    return Timeline(
-        covered_seconds(timestamps), [round(float(stretch.max()), 4) for stretch in stretches]
-    )
+    best = np.maximum.reduceat(scores, starts)
+    return Timeline(covered_seconds(timestamps), [round(float(score), 4) for score in best])
 
 
 def search_moments(
