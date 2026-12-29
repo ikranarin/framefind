@@ -57,6 +57,10 @@ def test_page(client):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     assert "framefind" in response.text
+    for part, kind in [("/style.css", "text/css"), ("/app.js", "javascript")]:
+        assert part in response.text
+        assert kind in client.get(part).headers["content-type"]
+    assert client.get("/index.html").status_code == 404
 
 
 @pytest.mark.parametrize("params,status", [({"q": " "}, 400), ({}, 422), ({"q": "x", "k": 0}, 422)])
@@ -163,7 +167,7 @@ def test_library(client):
     library = client.get("/api/library").json()
     assert (library["frames"], library["seconds"]) == (6, 6)
     [video] = library["videos"]
-    assert (video["name"], video["clock"]) == ("ramp.mp4", "00:00:06")
+    assert (video["name"], video["length"]) == ("ramp.mp4", 6)
     assert client.get(video["thumb_url"]).status_code == 200
 
 

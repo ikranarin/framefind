@@ -37,7 +37,7 @@ from framefind.search import (
 )
 from framefind.suggest import load_phrase_vectors, suggest
 
-PAGE = Path(__file__).parent / "web" / "index.html"
+WEB = Path(__file__).parent / "web"
 THUMBNAIL_SIZE = (640, 480)
 # A thumbnail's address contains the video's content hash, so it never changes.
 CACHE_FOREVER = {"Cache-Control": "private, max-age=31536000, immutable"}
@@ -152,7 +152,15 @@ def create_app(
 
     @app.get("/")
     def page() -> FileResponse:
-        return FileResponse(PAGE, headers={"Cache-Control": "no-cache"})
+        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/style.css")
+    def style() -> FileResponse:
+        return FileResponse(WEB / "style.css", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/app.js")
+    def script() -> FileResponse:
+        return FileResponse(WEB / "app.js", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/library")
     def library() -> dict[str, Any]:
@@ -167,10 +175,10 @@ def create_app(
                     "video": video.sha256,
                     "name": video.path.name,
                     "length": video.length,
-                    "clock": format_clock(video.length),
                     "video_url": f"/api/video/{video.sha256}",
                     "thumb_url": _thumb_url(video.sha256, video.poster),
                     "poster": video.poster,
+                    "play_command": Moment(video.path, 0, 0, video.sha256).play_command,
                 }
                 for video in videos
             ],
