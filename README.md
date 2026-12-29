@@ -26,6 +26,8 @@ and `ffplay`). An NVIDIA GPU is used if present; otherwise the model runs on the
 slowly.
 
 ```sh
+git clone https://github.com/ikranarin/framefind.git
+cd framefind
 uv sync
 ```
 
