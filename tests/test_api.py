@@ -1,11 +1,16 @@
+import io
+import time
+
 import numpy as np
 import pytest
 from conftest import make_video
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from framefind import api
 from framefind.config import Config
 from framefind.index import index_folder
+from framefind.ingest import probe_duration
 
 
 class FakeEmbedder:
@@ -144,3 +149,106 @@ def test_deleted_video_is_not_found(client, ramp_video):
 def test_other_host_names_are_rejected(client):
     assert client.get("/api/search?q=x", headers={"Host": "evil.example"}).status_code == 400
     assert client.get("/api/search?q=x", headers={"Host": "localhost:8000"}).status_code == 200
+
+
+def test_search_includes_the_whole_timeline(client):
+    data = client.get("/api/search", params={"q": "dark"}).json()
+    [timeline] = data["timelines"].values()
+    assert timeline["length"] == 6
+    assert timeline["scores"] == sorted(timeline["scores"], reverse=True)
+    assert len(timeline["scores"]) == 6
+
+
+def test_library(client):
+    library = client.get("/api/library").json()
+    assert (library["frames"], library["seconds"]) == (6, 6)
+    [video] = library["videos"]
+    assert (video["name"], video["clock"]) == ("ramp.mp4", "00:00:06")
+    assert client.get(video["thumb_url"]).status_code == 200
+
+
+def test_search_in_one_video(client, ramp_video, config):
+    make_video(ramp_video.parent / "black.mp4", "color=black:d=1:r=10:s=64x64")
+    index_folder(ramp_video.parent, config, FakeEmbedder)
+    videos = {v["name"]: v["video"] for v in client.get("/api/library").json()["videos"]}
+    for name, sha256 in videos.items():
+        params = {"q": "dark", "video": sha256}
+        results = client.get("/api/search", params=params).json()["results"]
+        assert {result["name"] for result in results} == {name}
+    assert client.get("/api/search", params={"q": "x", "video": "no"}).json()["results"] == []
+
+
+def test_similar_moments(client, ramp_video, config):
+    make_video(ramp_video.parent / "black.mp4", "color=black:d=1:r=10:s=64x64")
+    index_folder(ramp_video.parent, config, FakeEmbedder)
+    source = next(
+        result
+        for result in client.get("/api/search", params={"q": "dark"}).json()["results"]
+        if result["name"] == "ramp.mp4"
+    )
+    url = f"/api/similar/{source['video']}/{source['timestamp']}"
+    [other] = client.get(url).json()["results"]
+    assert other["name"] == "black.mp4"
+    assert client.get(f"/api/similar/{source['video']}/0.5").status_code == 404
+    assert client.get("/api/similar/unknown/0.0").status_code == 404
+
+
+def picture():
+    file = io.BytesIO()
+    Image.new("RGB", (40, 30), "white").save(file, "PNG")
+    return file.getvalue()
+
+
+def test_search_by_photo(client):
+    response = client.post("/api/search", content=picture(), headers={"Content-Type": "image/png"})
+    assert response.status_code == 200
+    assert response.json()["results"][0]["timestamp"] == 5  # the brightest frame
+
+
+def test_bad_photos(client, config):
+    def send(data, kind="image/png"):
+        return client.post("/api/search", content=data, headers={"Content-Type": kind}).status_code
+
+    assert send(b"junk") == 400
+    assert send(b"") == 400
+    assert send(picture(), "text/plain") == 415  # what another website could send
+    assert send(b"x" * (config.max_photo_bytes + 1)) == 413
+
+
+def test_clip(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(api.tempfile, "tempdir", str(tmp_path))
+    video = first_result(client)["video"]
+    response = client.get(f"/api/clip/{video}", params={"start": 2, "seconds": 3})
+    assert response.status_code == 200
+    assert "ramp%2000-00-02.mp4" in response.headers["content-disposition"]
+    clip = tmp_path / "copy.mp4"
+    clip.write_bytes(response.content)
+    assert probe_duration(clip) == pytest.approx(3, abs=0.2)
+    assert not list(tmp_path.glob("framefind-*"))
+
+
+@pytest.mark.parametrize(
+    "params,status",
+    [
+        ({}, 422),
+        ({"start": -1}, 422),
+        ({"start": "nan"}, 422),
+        ({"start": 0, "seconds": 0}, 422),
+        ({"start": 0, "seconds": 3600}, 422),
+        ({"start": 1000}, 422),
+    ],
+)
+def test_bad_clips(client, tmp_path, monkeypatch, params, status):
+    monkeypatch.setattr(api.tempfile, "tempdir", str(tmp_path))
+    video = first_result(client)["video"]
+    assert client.get(f"/api/clip/{video}", params=params).status_code == status
+    assert client.get("/api/clip/unknown", params={"start": 0}).status_code == 404
+    assert not list(tmp_path.glob("framefind-*"))
+
+
+def test_suggestions_become_ready(client, config):
+    deadline = time.monotonic() + 5
+    while not (data := client.get("/api/suggestions").json())["ready"]:
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    assert len(data["suggestions"]) == config.suggestions

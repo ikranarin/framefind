@@ -40,6 +40,15 @@ class Config:
     serve_top_k: int = 12
     """Moments shown on the web page."""
 
+    suggestions: int = 6
+    """Example searches offered on the web page."""
+    suggestion_score: float = 0.1
+    """Minimum score of an example's best match; weaker ones were often not in the videos."""
+    max_photo_bytes: int = 30_000_000
+    """Largest picture the web server accepts as a search."""
+    max_clip_seconds: float = 60.0
+    """Longest clip the web server cuts out of a video."""
+
     def __post_init__(self) -> None:
         """Reject values that would fail obscurely later."""
         if not (math.isfinite(self.fps) and self.fps > 0):
