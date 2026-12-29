@@ -1,15 +1,19 @@
 # framefind
 
-![Searching for a cargo barge in Turkish, then playing the best match from that moment](docs/images/demo.gif)
+Find a moment in your own videos by describing it. "The palace on the hill", "kahve yapan
+biri", or a photo of something similar: framefind shows where it appears and plays it from that
+second.
 
-Search your own videos by describing what you want to see. Everything runs locally: the only
-network access is downloading the model (4.5 GB) on first use.
+![Searching for a palace in Turkish, jumping to another match on the timeline, then finding similar moments](docs/images/demo.gif)
 
-```console
-$ framefind search "a barista making coffee" -k 1
-0.15  man making coffee.mp4 @ 00:00:00
-      ffplay -ss 0 '/home/you/videos/man making coffee.mp4'
-```
+- **Search in English or Turkish**, by what is visible. No tags, no file names, no transcripts.
+- **Search with a photo**: drop it on the page, paste it, or pick a file.
+- **See where a video matches.** Every result has a timeline of the whole video; the peaks are
+  the parts that fit your search. Click one to jump there.
+- **Find more like this** from any result, or search inside a single video.
+- **Save a clip** of 10 seconds around a moment, as an MP4 that plays anywhere.
+- **Private.** Everything runs on your computer. The only network access is downloading the
+  model (4.5 GB) on first use.
 
 ## Setup
 
@@ -24,23 +28,47 @@ uv sync
 ## Usage
 
 ```sh
-uv run framefind index ~/videos
-uv run framefind search "a yellow umbrella"
-uv run framefind search "kalabalık bir sokak" --top-k 3
-uv run framefind serve
+uv run framefind index ~/videos    # once, and again after adding or deleting videos
+uv run framefind serve             # then open http://127.0.0.1:8000
+```
+
+### In the browser
+
+| To | Do this |
+|---|---|
+| Preview a moment without opening it | Rest the pointer on it |
+| Go to the next or previous moment | <kbd>↓</kbd> <kbd>↑</kbd> |
+| Start a new search | <kbd>/</kbd> |
+| Close the player | <kbd>Esc</kbd> |
+
+The example searches on the start page are picked to match your own videos. The first time the
+server runs, they take about 15 seconds to appear.
+
+If the browser cannot play a file, as with some MKV and AVI videos, the page shows an `ffplay`
+command instead. Saving a clip works for those files too.
+
+The server accepts connections from this computer only, serves only indexed videos, and does
+not log queries. It can stay open while `index` runs: new videos appear by themselves. Use
+`--port` if 8000 is taken.
+
+### In the terminal
+
+```console
+$ uv run framefind search "a barista making coffee" -k 1
+0.15  man making coffee.mp4 @ 00:00:00
+      ffplay -ss 0 '/home/you/videos/man making coffee.mp4'
+```
+
+```sh
+uv run framefind search --image photo.jpg    # moments that look like a picture
+uv run framefind list                        # what is indexed
 ```
 
 Each result shows a similarity score, the video and time, and a command that plays it from
-that moment. Scores are only for ranking, not percentages: correct matches here score
-between about 0.05 and 0.21.
+that moment. Scores are only for ranking, not percentages: correct matches for a description
+score between about 0.05 and 0.21, and matches for a photo much higher.
 
-`serve` opens the same search in the browser, at <http://127.0.0.1:8000> (change the port with
-`--port`). Results have preview images, and clicking one plays the video from that moment. The
-model is loaded once, when the server starts. If the browser cannot play a file, as with some
-MKV and AVI videos, the page shows the `ffplay` command instead.
-
-The server accepts connections from this computer only, serves only indexed videos, and does
-not log queries. It can stay open while `index` runs: new videos appear in the next search.
+### Updating the index
 
 Run `index` again after adding, changing or deleting videos. Unchanged files are skipped, and
 videos deleted from the folder are removed from the index.
@@ -57,8 +85,8 @@ location, or delete the old one and index again.
 
 ## Try it with the demo videos
 
-The example searches on the web page were chosen for these three videos from Pexels. Download
-them into one folder under these names:
+No videos at hand? The recording above uses the second of these three from Pexels. Download them
+into one folder:
 
 | File name | Video |
 |---|---|
@@ -71,16 +99,18 @@ uv run framefind index ~/videos/framefind-demo
 uv run framefind serve
 ```
 
-Then open <http://127.0.0.1:8000> and click an example. With other videos the examples still
-return results, but not meaningful ones.
+Then open <http://127.0.0.1:8000> and try "a red and yellow palace on a forested hill", "nehirde
+uzun bir yük mavnası" (a long cargo barge on a river) or "a hotel with swimming pools seen from
+above".
 
 ## How it works
 
 1. ffmpeg samples one frame per second.
 2. SigLIP 2 turns each frame into a vector. FAISS stores the vectors, SQLite the video and
    timestamp of each.
-3. A query becomes a vector in the same space. The closest frames win, and hits close
-   together in one video are merged into a single moment.
+3. A description or photo becomes a vector in the same space. The closest frames win, and hits
+   close together in one video are merged into a single moment.
+4. The timeline is the same comparison, shown for every frame of the video.
 
 [docs/decisions.md](docs/decisions.md) explains why.
 
@@ -130,10 +160,13 @@ The web server, with its default of running on the CPU (Core i7-13700H):
 | Measurement | Result |
 |---|---|
 | Starting, including the model | about 4 s |
-| Search (median of 92 queries) | 224 ms |
+| Search by description (median of 92 queries) | 224 ms |
+| Search by photo (median of 7) | 2.1 s, plus about 2.5 s for the first |
+| More like this (median of 12) | 7 ms |
+| Saving a 10 s clip | 2 to 3 s for 720p, 14 s for 4K |
 | Preview image, first time | 0.14 s for 720p, 0.55 s for 4K (medians) |
 | Preview image, saved from before | about 1 ms |
-| Memory | 2.7 GB of RAM, no GPU memory |
+| Memory | 2.7 GB of RAM, 4.5 GB after the first photo search; no GPU memory |
 
 ### A lighter model
 

@@ -111,15 +111,52 @@ still quick for someone typing a query. `FRAMEFIND_SERVE_DEVICE=cuda` switches i
 
 **Revisit when** re-ranking is added, or searches start to feel slow.
 
+Searching by photo needs the image half as well. It is loaded for the first photo rather than at
+startup, because it adds 1.8 GB of RAM that most sessions never use. A photo then takes about 2
+seconds on the CPU. "More like this" needs no model at all: the frame's vector is in the index.
+
+## Timeline: every frame's score, on one scale
+
+Each result shows how well the whole video matches, as up to 240 bars. A bar is the best score in
+its stretch, not the average, so that a two-second match in a long video stays visible.
+
+All videos in one search share a scale, from the median score to the best one. A video without a
+good match therefore looks flat next to one that has it, and half of all frames count as "no
+match". Scores have no absolute meaning, so a fixed scale would mislead.
+
+Computing it takes about 5 ms for all 11 test videos, because the vectors are already in memory.
+
+## Example searches: chosen by the index
+
+Fixed examples only make sense for the videos they were written for. The server instead compares
+48 everyday phrases with the index and offers those that match best, at most one per video until
+every matching video has one.
+
+The minimum score is 0.10. On the test videos 17 phrases pass it. Looking at their best frames, 16
+fit, and "someone cooking" is a man making coffee. Just below it the errors start: "a lighthouse"
+(0.094) is a castle on a distant hill. This is not a cutoff for searches:
+there, correct matches score as low as 0.05.
+
+**Revisit when** the model changes, since scores are not comparable between models.
+
+## Clips: re-encoded
+
+Copying the video stream would be instant, but a copy can only start at a keyframe, often seconds
+before the moment. Re-encoding cuts exactly and turns formats the browser cannot play into plain
+MP4.
+
 ## Web server: private by construction
 
 - It listens on 127.0.0.1 and rejects requests addressed to any other host name, so other
   devices, and websites that point their own domain at this address, cannot use it.
 - Videos are requested by content hash and looked up in the index. No request contains a file
   path, so none can reach another file.
-- The page is a single file without external scripts, fonts or a build step.
+- Photos are accepted only as an image content type, which browsers do not let other websites send
+  without permission. They are kept in memory for the search and never written to disk.
+- The page is three plain files without external scripts, fonts or a build step.
 
 Preview images are made by ffmpeg when first shown and kept in the index directory. Making them
-all while indexing would slow down every run for images that are mostly never seen.
+all while indexing would slow down every run for images that are mostly never seen. When a video
+leaves the index, its preview images are deleted too.
 
 **Revisit when** the server should be reachable from other devices. That needs a login first.
