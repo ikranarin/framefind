@@ -1,11 +1,22 @@
+import io
 import subprocess
 
 import numpy as np
 import pytest
 from conftest import make_video
+from PIL import Image
 
 from framefind.config import FramefindError
-from framefind.ingest import VideoError, find_videos, probe_duration, sample_frames, save_frame
+from framefind.ingest import (
+    VideoError,
+    find_videos,
+    probe_duration,
+    read_image,
+    resize_image,
+    sample_frames,
+    save_clip,
+    save_frame,
+)
 
 
 def test_find_videos_recurses_and_filters(tmp_path):
@@ -97,3 +108,28 @@ def test_saved_frame_from_a_corrupt_file(tmp_path):
     with pytest.raises(VideoError):
         save_frame(tmp_path / "bad.mp4", 0, tmp_path / "frame.jpg", (32, 32))
     assert not (tmp_path / "frame.jpg").exists()
+
+
+def test_pictures_are_turned_upright():
+    picture = Image.new("RGB", (4, 2), "black")
+    exif = picture.getexif()
+    exif[0x0112] = 6  # "rotate a quarter turn to display"
+    file = io.BytesIO()
+    picture.save(file, "JPEG", exif=exif)
+    assert read_image(file.getvalue()).shape == (4, 2, 3)
+
+
+def test_transparent_and_grey_pictures_work():
+    for mode in ["RGBA", "L", "P"]:
+        file = io.BytesIO()
+        Image.new(mode, (5, 3)).save(file, "PNG")
+        assert resize_image(read_image(file.getvalue()), 8).shape == (8, 8, 3)
+
+
+def test_clip_is_cut_at_the_exact_time(ramp_video, tmp_path):
+    clip = tmp_path / "clip.mp4"
+    save_clip(ramp_video, 3.0, 1.0, clip)
+    assert probe_duration(clip) == pytest.approx(1, abs=0.15)
+    [(_, first), *_] = sample_frames(clip, 1, 16)
+    [_, _, _, (_, expected), *_] = sample_frames(ramp_video, 1, 16)
+    assert first.mean() == pytest.approx(expected.mean(), abs=4)

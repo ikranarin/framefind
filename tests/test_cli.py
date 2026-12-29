@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from conftest import make_video
+from PIL import Image
 
 from framefind import cli
 from framefind.cli import build_parser, main, open_socket
@@ -36,6 +37,26 @@ def test_index_then_search(ramp_video, tmp_path, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "1.00  ramp.mp4 @ 00:00:0" in output
     assert f"ffplay -ss {output.split('-ss ')[1][0]} {ramp_video}" in output
+
+
+def test_list_and_search_by_picture(ramp_video, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_load_embedder", lambda config: FakeEmbedder())
+    data = ["--data-dir", str(tmp_path / "data")]
+    main([*data, "index", str(ramp_video.parent)])
+    capsys.readouterr()
+    assert main([*data, "list"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"00:00:06  {ramp_video}",
+        "1 videos, 00:00:06 in total, 6 frames",
+    ]
+    picture = tmp_path / "photo.png"
+    Image.new("RGB", (40, 30), "white").save(picture)
+    assert main([*data, "search", "--image", str(picture)]) == 0
+    assert "1.00  ramp.mp4" in capsys.readouterr().out
+    assert main([*data, "search", "--image", str(ramp_video)]) == 1
+    assert "cannot read this picture" in capsys.readouterr().err
+    assert main([*data, "search", "--image", "/missing.png"]) == 1
+    assert "cannot open /missing.png" in capsys.readouterr().err
 
 
 def test_failed_video_sets_the_exit_code(tmp_path, monkeypatch, capsys):

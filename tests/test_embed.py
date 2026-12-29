@@ -75,3 +75,12 @@ def test_text_only_model_gives_the_same_vectors(embedder):
 def test_unknown_model():
     with pytest.raises(FramefindError, match="cannot load model"):
         Embedder("framefind/does-not-exist")
+
+
+@pytest.mark.slow
+def test_photos_match_the_full_model(embedder):
+    light = QueryEmbedder(MODEL)
+    size = light.image_size
+    assert size == embedder.image_size
+    picture = np.random.default_rng(1).integers(0, 256, (size, size, 3), np.uint8)
+    assert light.embed_images([picture])[0] @ embedder.embed_images([picture])[0] > 0.999

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
 import torch
-from transformers import AutoModel, AutoTokenizer, SiglipTextModel
+from transformers import AutoModel, AutoTokenizer, SiglipTextModel, SiglipVisionModel
 from transformers.utils import logging as transformers_logging
 
 from framefind.config import FramefindError
@@ -45,6 +46,12 @@ def _dtype_for(device: str) -> torch.dtype:
     return torch.float16 if device.startswith("cuda") else torch.float32
 
 
+def _pixels(frames: Sequence[np.ndarray], device: str, dtype: torch.dtype) -> torch.Tensor:
+    # Same as the model's own preprocessing: scale 0..255 to -1..1.
+    pixels = torch.from_numpy(np.stack(frames)).to(device)
+    return pixels.permute(0, 3, 1, 2).to(dtype) / 127.5 - 1
+
+
 def _tokenize(tokenizer: Any, text: str) -> torch.Tensor:
     # Only the ids, no attention mask: SigLIP was trained attending to the padding too.
     return tokenizer(
@@ -61,18 +68,43 @@ def _unit(vectors: torch.Tensor) -> np.ndarray:
 
 
 class QueryEmbedder:
-    """Only the text half of the model, for searching an index that already exists.
+    """For searching an index that already exists: the text half of the model.
 
-    Gives the same query vectors as ``Embedder`` with much less memory.
+    Gives the same query vectors as ``Embedder`` with much less memory. The image half
+    is loaded when the first photo is searched for, and then kept.
     """
 
     def __init__(self, model_name: str, device: str = "cpu") -> None:
         """Load the text model, downloading it on first use."""
         transformers_logging.set_verbosity_error()
         self.device = device
+        self._name = model_name
         self._tokenizer = _load_cached_first(AutoTokenizer, model_name)
-        model = _load_cached_first(SiglipTextModel, model_name, dtype=_dtype_for(device))
-        self._model = model.to(device).eval()
+        self._model = self._load(SiglipTextModel)
+        self._vision_model: Any = None
+        self._vision_lock = threading.Lock()
+
+    def _load(self, model_class: Any) -> Any:
+        model = _load_cached_first(model_class, self._name, dtype=_dtype_for(self.device))
+        return model.to(self.device).eval()
+
+    @property
+    def _vision(self) -> Any:
+        with self._vision_lock:
+            if self._vision_model is None:
+                self._vision_model = self._load(SiglipVisionModel)
+            return self._vision_model
+
+    @property
+    def image_size(self) -> int:
+        """Side length of the square images the model takes."""
+        return self._vision.config.image_size
+
+    @torch.inference_mode()
+    def embed_images(self, frames: Sequence[np.ndarray]) -> np.ndarray:
+        """Embed RGB uint8 images of ``image_size`` squared; returns float32 unit rows."""
+        pixels = _pixels(frames, self.device, _dtype_for(self.device))
+        return _unit(self._vision(pixel_values=pixels).pooler_output)
 
     @torch.inference_mode()
     def embed_text(self, text: str) -> np.ndarray:
@@ -97,9 +129,7 @@ class Embedder:
     @torch.inference_mode()
     def embed_images(self, frames: Sequence[np.ndarray]) -> np.ndarray:
         """Embed RGB uint8 frames of ``image_size`` squared; returns float32 unit rows."""
-        pixels = torch.from_numpy(np.stack(frames)).to(self.device)
-        # Same as the model's own preprocessing: scale 0..255 to -1..1.
-        pixels = pixels.permute(0, 3, 1, 2).to(self._dtype) / 127.5 - 1
+        pixels = _pixels(frames, self.device, self._dtype)
         return _unit(self._model.get_image_features(pixel_values=pixels).pooler_output)
 
     @torch.inference_mode()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import socket
 import sys
 import time
@@ -11,8 +12,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from framefind.config import Config, FramefindError
-from framefind.index import index_folder
-from framefind.search import search_moments
+from framefind.index import FrameIndex, index_folder
+from framefind.ingest import read_image
+from framefind.search import format_clock, search_moments
 
 if TYPE_CHECKING:
     from framefind.embed import Embedder
@@ -46,10 +48,14 @@ def build_parser() -> argparse.ArgumentParser:
     index.add_argument("folder", type=Path)
 
     search = commands.add_parser("search", help="find moments matching a description")
-    search.add_argument("query")
+    wanted = search.add_mutually_exclusive_group(required=True)
+    wanted.add_argument("query", nargs="?", help="what to look for, in your own words")
+    wanted.add_argument("--image", type=Path, help="look for moments similar to this picture")
     search.add_argument(
         "-k", "--top-k", type=_positive_int, default=Config.top_k, help="default: %(default)s"
     )
+
+    commands.add_parser("list", help="show the indexed videos")
 
     serve = commands.add_parser("serve", help="search in the browser")
     serve.add_argument(
@@ -69,9 +75,27 @@ def _load_embedder(config: Config) -> Embedder:
 def run_index(folder: Path, config: Config) -> int:
     """Index a folder and print a summary; returns 1 if any video failed."""
     started = time.monotonic()
-    report = index_folder(
-        folder, config, lambda: _load_embedder(config), log=lambda text: print(text, flush=True)
-    )
+    live = sys.stdout.isatty()
+
+    def clear() -> None:
+        if live:
+            print("\r\x1b[K", end="")
+
+    def log(text: str) -> None:
+        clear()
+        print(text, flush=True)
+
+    def show_progress(text: str) -> None:
+        if live:  # one line that keeps changing; no use in a file or a pipe
+            clear()
+            print(text[: shutil.get_terminal_size().columns - 1], end="", flush=True)
+
+    try:
+        report = index_folder(
+            folder, config, lambda: _load_embedder(config), log=log, on_progress=show_progress
+        )
+    finally:
+        clear()
     print(
         f"{report.indexed} indexed ({report.frames} frames), {report.unchanged} unchanged, "
         f"{report.removed} removed, {len(report.failed)} failed "
@@ -80,9 +104,26 @@ def run_index(folder: Path, config: Config) -> int:
     return 1 if report.failed else 0
 
 
-def run_search(query: str, top_k: int, config: Config) -> int:
-    """Print the best moments for a query, each with a command to play it."""
-    if not query.strip():
+def run_list(config: Config) -> int:
+    """Print the indexed videos with their lengths."""
+    with FrameIndex(config.data_dir) as index:
+        videos = index.library()
+    for video in videos:
+        missing = "" if video.path.is_file() else "  (file is gone)"
+        print(f"{format_clock(video.length)}  {video.path}{missing}")
+    total = format_clock(sum(video.length for video in videos))
+    print(f"{len(videos)} videos, {total} in total, {sum(v.frames for v in videos)} frames")
+    return 0
+
+
+def run_search(query: str | Path, top_k: int, config: Config) -> int:
+    """Print the best moments for a description or picture, each with a command to play it."""
+    if isinstance(query, Path):
+        try:
+            query = read_image(query.read_bytes())
+        except OSError as error:
+            raise FramefindError(f"cannot open {query}: {error.strerror}") from None
+    elif not query.strip():
         raise FramefindError("the query is empty")
     moments = search_moments(query, config, lambda: _load_embedder(config), top_k)
     if not moments:
@@ -141,7 +182,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_index(args.folder, config)
         if args.command == "serve":
             return run_serve(args.port, config)
-        return run_search(args.query, args.top_k, config)
+        if args.command == "list":
+            return run_list(config)
+        return run_search(args.image or args.query, args.top_k, config)
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr)
         return 130

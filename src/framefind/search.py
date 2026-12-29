@@ -11,7 +11,8 @@ from typing import Protocol
 import numpy as np
 
 from framefind.config import Config
-from framefind.index import FrameIndex, Hit
+from framefind.index import FrameIndex, Hit, ImageEmbedder, covered_seconds
+from framefind.ingest import resize_image
 
 
 class TextEmbedder(Protocol):
@@ -20,6 +21,17 @@ class TextEmbedder(Protocol):
     def embed_text(self, text: str) -> np.ndarray:
         """Return the query as one unit vector."""
         ...
+
+
+def format_clock(seconds: float) -> str:
+    """Return a time as HH:MM:SS."""
+    whole = int(seconds)
+    return f"{whole // 3600:02}:{whole // 60 % 60:02}:{whole % 60:02}"
+
+
+def embed_photo(embedder: ImageEmbedder, image: np.ndarray) -> np.ndarray:
+    """Return an RGB image of any size as a query vector."""
+    return embedder.embed_images([resize_image(image, embedder.image_size)])[0]
 
 
 @dataclass(frozen=True)
@@ -34,8 +46,7 @@ class Moment:
     @property
     def clock(self) -> str:
         """The timestamp as HH:MM:SS."""
-        seconds = int(self.timestamp)
-        return f"{seconds // 3600:02}:{seconds // 60 % 60:02}:{seconds % 60:02}"
+        return format_clock(self.timestamp)
 
     @property
     def play_command(self) -> str:
@@ -49,13 +60,14 @@ def merge_hits(hits: Iterable[Hit], merge_seconds: float, top_k: int) -> list[Mo
 
     A hit within ``merge_seconds`` of an already chosen one in the same video is
     dropped, so one long scene does not fill the results with near-identical frames.
+    Copies of a video count as the same video.
     """
     moments: list[Moment] = []
     for hit in hits:
         if len(moments) == top_k:
             break
         if not any(
-            hit.path == moment.path and abs(hit.timestamp - moment.timestamp) <= merge_seconds
+            hit.sha256 == moment.sha256 and abs(hit.timestamp - moment.timestamp) <= merge_seconds
             for moment in moments
         ):
             moments.append(Moment(hit.path, hit.timestamp, hit.score, hit.sha256))
@@ -63,24 +75,81 @@ def merge_hits(hits: Iterable[Hit], merge_seconds: float, top_k: int) -> list[Mo
 
 
 def find_moments(
-    index: FrameIndex, vector: np.ndarray, merge_seconds: float, top_k: int
+    index: FrameIndex,
+    vector: np.ndarray,
+    merge_seconds: float,
+    top_k: int,
+    *,
+    within: str | None = None,
+    besides: tuple[str, float] | None = None,
 ) -> list[Moment]:
-    """Return the ``top_k`` best moments for a query vector, best first."""
+    """Return the ``top_k`` best moments for a query vector, best first.
+
+    ``within`` limits the search to the video with that content hash. ``besides`` is a
+    (content hash, timestamp) whose own moment is left out, for finding others like it.
+    """
+
+    def is_new(hit: Hit) -> bool:
+        if besides is None or hit.sha256 != besides[0]:
+            return True
+        return abs(hit.timestamp - besides[1]) > merge_seconds
+
+    if within is not None:
+        path = index.find_video(within)
+        if path is None:
+            return []
+        timestamps, scores = index.score_video(within, vector)
+        ranked = np.argsort(-scores, kind="stable")
+        hits = (Hit(path, timestamps[i], float(scores[i]), within) for i in ranked)
+        return merge_hits(filter(is_new, hits), merge_seconds, top_k)
     count = top_k * 10
     while True:
-        moments = merge_hits(index.search(vector, count), merge_seconds, top_k)
+        moments = merge_hits(filter(is_new, index.search(vector, count)), merge_seconds, top_k)
         if len(moments) == top_k or count >= len(index):
             return moments
         count *= 4  # merging used up the candidates; look further down the ranking
 
 
+@dataclass(frozen=True)
+class Timeline:
+    """How well a query matches a video from beginning to end."""
+
+    length: float
+    """Seconds covered by ``scores``."""
+    scores: list[float]
+    """The best score in each of up to ``TIMELINE_POINTS`` equal stretches."""
+
+
+TIMELINE_POINTS = 240
+
+
+def score_timeline(index: FrameIndex, sha256: str, vector: np.ndarray) -> Timeline:
+    """Score a whole video against a query vector."""
+    timestamps, scores = index.score_video(sha256, vector)
+    if not timestamps:
+        return Timeline(0, [])
+    # Best rather than average, so that a brief match in a long video stays visible.
+    stretches = np.array_split(scores, min(TIMELINE_POINTS, len(scores)))
+    return Timeline(
+        covered_seconds(timestamps), [round(float(stretch.max()), 4) for stretch in stretches]
+    )
+
+
 def search_moments(
-    query: str, config: Config, load_embedder: Callable[[], TextEmbedder], top_k: int
+    query: str | np.ndarray,
+    config: Config,
+    load_embedder: Callable[[], TextEmbedder | ImageEmbedder],
+    top_k: int,
 ) -> list[Moment]:
-    """Return the ``top_k`` best moments for ``query``, best first."""
+    """Return the ``top_k`` best moments for a description or an RGB image, best first."""
     with FrameIndex(config.data_dir) as index:
         # Checked before the slow model load.
         index.check_setting("model", config.model_name)
         if len(index) == 0:
             return []
-        return find_moments(index, load_embedder().embed_text(query), config.merge_seconds, top_k)
+        embedder = load_embedder()
+        if isinstance(query, str):
+            vector = embedder.embed_text(query)
+        else:
+            vector = embed_photo(embedder, query)
+        return find_moments(index, vector, config.merge_seconds, top_k)

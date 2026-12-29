@@ -25,7 +25,7 @@ import faiss
 import numpy as np
 
 from framefind.config import Config, FramefindError
-from framefind.ingest import VideoError, file_stat, find_videos, sample_frames
+from framefind.ingest import VideoError, file_stat, find_videos, probe_duration, sample_frames
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -66,6 +66,19 @@ class VideoRecord:
     size: int
     mtime_ns: int
     sha256: str
+
+
+@dataclass(frozen=True)
+class LibraryVideo:
+    """An indexed video as shown in a listing."""
+
+    path: Path
+    sha256: str
+    frames: int
+    length: float
+    """Seconds covered by the sampled frames."""
+    poster: float
+    """Timestamp of a frame that can represent the video."""
 
 
 @dataclass(frozen=True)
@@ -156,6 +169,51 @@ class FrameIndex:
         rows = self._db.execute("SELECT id, path, size, mtime_ns, sha256 FROM videos ORDER BY path")
         return [VideoRecord(row[0], Path(row[1]), *row[2:]) for row in rows]
 
+    def library(self) -> list[LibraryVideo]:
+        """Return what is indexed, one entry per file, sorted by name."""
+        rows = self._db.execute("SELECT id, path, sha256 FROM videos").fetchall()
+        library = []
+        for video_id, path, sha256 in rows:
+            times = [timestamp for _, timestamp in self._frames(video_id)]
+            # A third of the way in: past fades and title cards, before the credits.
+            poster = times[len(times) // 3]
+            library.append(
+                LibraryVideo(Path(path), sha256, len(times), covered_seconds(times), poster)
+            )
+        return sorted(library, key=lambda video: video.path.name.lower())
+
+    def _frames(self, video_id: int) -> list[tuple[int, float]]:
+        return self._db.execute(
+            "SELECT id, timestamp FROM frames WHERE video_id = ? ORDER BY timestamp", (video_id,)
+        ).fetchall()
+
+    def frame_vector(self, sha256: str, timestamp: float) -> np.ndarray | None:
+        """Return the stored vector of one frame, or None if it is not indexed."""
+        row = self._db.execute(
+            "SELECT frames.id FROM frames JOIN videos ON videos.id = video_id"
+            " WHERE sha256 = ? AND timestamp = ?",
+            (sha256, timestamp),
+        ).fetchone()
+        if row is None or self._vectors is None:
+            return None
+        try:
+            return self._vectors.reconstruct(row[0])
+        except RuntimeError:  # a writer is between its two save steps
+            return None
+
+    def score_video(self, sha256: str, vector: np.ndarray) -> tuple[list[float], np.ndarray]:
+        """Compare every frame of one video; returns its timestamps and their scores."""
+        row = self._db.execute("SELECT id FROM videos WHERE sha256 = ?", (sha256,)).fetchone()
+        frames = [] if row is None else self._frames(row[0])
+        if not frames or self._vectors is None:
+            return [], np.empty(0, np.float32)
+        ids = np.array([frame_id for frame_id, _ in frames], np.int64)
+        try:
+            vectors = self._vectors.reconstruct_batch(ids)
+        except RuntimeError:  # a writer is between its two save steps
+            return [], np.empty(0, np.float32)
+        return [timestamp for _, timestamp in frames], vectors @ vector
+
     def find_video(self, sha256: str) -> Path | None:
         """Return the path of the indexed video with this content hash.
 
@@ -243,6 +301,12 @@ class FrameIndex:
         return hits
 
 
+def covered_seconds(timestamps: list[float]) -> float:
+    """Return the length of video that evenly sampled frames stand for."""
+    interval = timestamps[1] - timestamps[0] if len(timestamps) > 1 else 1.0
+    return timestamps[-1] + interval
+
+
 class LiveIndex:
     """A read-only index kept in memory, reopened when an indexing run has changed it."""
 
@@ -312,16 +376,20 @@ def hash_file(path: Path) -> str:
 
 
 def _embed_video(
-    path: Path, config: Config, embedder: ImageEmbedder
+    path: Path, config: Config, embedder: ImageEmbedder, on_progress: Callable[[float], None]
 ) -> tuple[list[float], np.ndarray]:
+    duration = probe_duration(path)
     timestamps: list[float] = []
     vectors: list[np.ndarray] = []
+    on_progress(0)
     frames: Iterator[tuple[float, np.ndarray]] = sample_frames(
         path, config.fps, embedder.image_size
     )
     for batch in batched(frames, config.batch_size):
         timestamps += [timestamp for timestamp, _ in batch]
         vectors.append(embedder.embed_images([frame for _, frame in batch]))
+        if duration:
+            on_progress(min(timestamps[-1] / duration, 1))
     return timestamps, np.concatenate(vectors)
 
 
@@ -336,12 +404,14 @@ def index_folder(
     config: Config,
     load_embedder: Callable[[], ImageEmbedder],
     log: Callable[[str], None] = lambda message: None,
+    on_progress: Callable[[str], None] = lambda message: None,
 ) -> IndexReport:
     """Bring the index up to date with the videos in ``folder``.
 
     Files with the same size and modification time are skipped without being read;
     otherwise the content hash decides. Videos that disappeared from ``folder`` are
     removed. ``load_embedder`` is called only if something needs embedding.
+    ``log`` receives lasting messages, ``on_progress`` how far the current video is.
     """
     report = IndexReport()
     paths = find_videos(folder)
@@ -380,7 +450,13 @@ def index_folder(
                         log("loading model...")
                         embedder = load_embedder()
                     started = time.monotonic()
-                    timestamps, vectors = _embed_video(path, config, embedder)
+                    label = f"{progress} {path.name}"
+                    timestamps, vectors = _embed_video(
+                        path,
+                        config,
+                        embedder,
+                        lambda done, label=label: on_progress(f"{label}  {done:.0%}"),
+                    )
                 except (VideoError, OSError) as error:
                     report.failed.append((path, str(error)))
                     log(f"{progress} skipped {path}: {error}")

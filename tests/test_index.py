@@ -287,3 +287,21 @@ def test_previews_go_when_their_video_goes(ramp_video, config):
     os.unlink(copy)
     run(ramp_video, config)
     assert not preview.parent.exists()
+
+
+def test_library_lists_videos_by_name(config):
+    with FrameIndex(config.data_dir, writable=True) as index:
+        add(index, "/z/Alps.mp4", unit(*[[1, 0]] * 6))
+        add(index, "/a/zoo.mp4", unit([1, 0]))
+        library = index.library()
+    assert [(v.path.name, v.frames, v.length, v.poster) for v in library] == [
+        ("Alps.mp4", 6, 6.0, 2.0),
+        ("zoo.mp4", 1, 1.0, 0.0),
+    ]
+
+
+def test_progress_reaches_the_end(ramp_video, config):
+    seen = []
+    index_folder(ramp_video.parent, config, FakeEmbedder, on_progress=seen.append)
+    assert seen[0] == "[1/1] ramp.mp4  0%"
+    assert seen[-1] == "[1/1] ramp.mp4  91%"  # the last frame is at 5 of 5.5 s

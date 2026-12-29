@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -10,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from framefind.config import VIDEO_EXTENSIONS, FramefindError
 
@@ -88,6 +90,41 @@ def sample_frames(path: Path, fps: float, size: int) -> Iterator[tuple[float, np
             process.wait()
     if count == 0:
         raise VideoError("no frames could be decoded")
+
+
+def read_image(data: bytes) -> np.ndarray:
+    """Decode a picture file, turned upright, into an RGB uint8 array."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            return np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        raise FramefindError("cannot read this picture; try a JPEG, PNG or WebP") from None
+
+
+def resize_image(image: np.ndarray, size: int) -> np.ndarray:
+    """Stretch an RGB image to a square, as is done with video frames."""
+    resized = Image.fromarray(image).resize((size, size), Image.Resampling.BILINEAR)
+    return np.array(resized)
+
+
+def save_clip(path: Path, start: float, seconds: float, output: Path) -> None:
+    """Save part of a video as an MP4 that plays anywhere, at most 1920 pixels a side.
+
+    The clip is re-encoded, because copying could only start at a keyframe, often
+    seconds away. Raises VideoError if ffmpeg fails.
+    """
+    scale = "scale='min(1920,iw)':'min(1920,ih)'"
+    scale += ":force_original_aspect_ratio=decrease:force_divisible_by=2"
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", str(start), "-i", f"file:{path}"]
+    command += ["-t", str(seconds), "-map", "0:V:0", "-map", "0:a:0?", "-vf", scale]
+    command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+    command += ["-c:a", "aac", "-movflags", "+faststart", "-f", "mp4", str(output)]
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    if result.returncode != 0:
+        raise VideoError(_run_error(result.stderr, "the clip could not be made"))
+    # Past the end of the video ffmpeg reports success but writes nothing playable.
+    if not probe_duration(output):
+        raise VideoError("the video ends before this moment")
 
 
 def save_frame(path: Path, timestamp: float, output: Path, max_size: tuple[int, int]) -> None:
